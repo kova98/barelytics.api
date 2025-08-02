@@ -1,0 +1,143 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"github.com/Nerzal/gocloak/v13"
+	"github.com/jmoiron/sqlx"
+	_ "github.com/joho/godotenv/autoload"
+	_ "github.com/lib/pq"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+	"github.com/kova98/barelytics.api/config"
+	"github.com/kova98/barelytics.api/data"
+	"github.com/kova98/barelytics.api/data/repos"
+	"github.com/kova98/barelytics.api/handlers"
+)
+
+var (
+	auth           *handlers.AuthHandler
+	UserContextKey = "user"
+)
+
+//go:embed data/migrations/*.sql
+var embedMigrations embed.FS
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
+	config.LoadConfig()
+
+	db, err := sqlx.Connect("postgres", config.Config.PostgresURL)
+	if err != nil {
+		slog.Error("failed to connect to db", "error", err)
+		os.Exit(1)
+	}
+	if err := data.RunMigrations(db.DB, embedMigrations); err != nil {
+		slog.Error("failed to run migrations", "error", err)
+		os.Exit(1)
+	}
+
+	usersRepo := repos.NewUserRepo(db)
+	users := handlers.NewUserHandler(usersRepo)
+	hello := handlers.NewHelloHandler()
+	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
+	auth = handlers.NewAuthHandler(keycloakClient)
+	go auth.StartTokenTicker()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("OPTIONS /", cors)
+
+	mux.HandleFunc("GET /hello", public(hello.GetHello))
+	mux.HandleFunc("POST /hello", private(hello.PostHello))
+
+	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
+	go func() {
+		<-sigCh
+		slog.Info("Shutting down...")
+		if err := db.Close(); err != nil {
+			slog.Error("failed to close database connection", "error", err)
+		}
+		os.Exit(0)
+
+	}()
+
+	slog.Info("Starting server on port 8080")
+	err = http.ListenAndServe(":8080", mux)
+	if err != nil {
+		slog.Error("failed to start server", "error", err)
+	}
+}
+
+func cors(w http.ResponseWriter, r *http.Request) {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return
+	}
+
+	var allowed = map[string]bool{
+		"http://localhost:3000": true,
+		"https://app.barelytics.io":    true,
+	}
+
+	if !allowed[origin] {
+		slog.Warn("CORS request from unallowed origin", "origin", origin, "allowed", allowed)
+		return
+	}
+
+	w.Header().Set("Access-Control-Allow-Origin", origin)
+	w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+}
+
+func private(handler handlers.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cors(w, r)
+
+		keyHeader := r.Header.Get("x-api-key")
+		authHeader := r.Header.Get("Authorization")
+		result := auth.GetUser(r.Context(), keyHeader, authHeader)
+		if result.Code != http.StatusOK {
+			writeResult(w, result)
+			return
+		}
+
+		user := result.Body.(data.User)
+		ctx := context.WithValue(r.Context(), UserContextKey, user)
+
+		public(handler)(w, r.WithContext(ctx))
+	}
+}
+
+func public(handler handlers.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cors(w, r)
+		ts := time.Now()
+		res := handler(w, r)
+		elapsedMs := time.Since(ts).Milliseconds()
+		slog.Info("req", "method", r.Method, "path", r.URL.Path, "code", res.Code, "elapsed", elapsedMs)
+		writeResult(w, res)
+	}
+}
+
+func writeResult(w http.ResponseWriter, res handlers.Result) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(res.Code)
+	if res.Body != nil {
+		if err := json.NewEncoder(w).Encode(res.Body); err != nil {
+			slog.Error("failed to encode response", "error", err)
+		}
+	}
+	if res.Code == http.StatusInternalServerError {
+		slog.Error("internal error", "error", res.Error.Error())
+	}
+}
