@@ -80,22 +80,22 @@ func main() {
 }
 
 func cors(w http.ResponseWriter, r *http.Request) {
-	origin := r.Header.Get("Origin")
-	if origin == "" {
-		return
-	}
+	//origin := r.Header.Get("Origin")
+	//if origin == "" {
+	//	return
+	//}
+	//
+	//var allowed = map[string]bool{
+	//	"http://localhost:3000":     true,
+	//	"https://app.barelytics.io": true,
+	//}
+	//
+	//if !allowed[origin] {
+	//	slog.Warn("CORS request from unallowed origin", "origin", origin, "allowed", allowed)
+	//	return
+	//}
 
-	var allowed = map[string]bool{
-		"http://localhost:3000":     true,
-		"https://app.barelytics.io": true,
-	}
-
-	if !allowed[origin] {
-		slog.Warn("CORS request from unallowed origin", "origin", origin, "allowed", allowed)
-		return
-	}
-
-	w.Header().Set("Access-Control-Allow-Origin", origin)
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 }
