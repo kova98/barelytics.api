@@ -4,20 +4,21 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"github.com/Nerzal/gocloak/v13"
-	"github.com/jmoiron/sqlx"
-	_ "github.com/joho/godotenv/autoload"
-	_ "github.com/lib/pq"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/Nerzal/gocloak/v13"
+	"github.com/jmoiron/sqlx"
+	_ "github.com/joho/godotenv/autoload"
 	"github.com/kova98/barelytics.api/config"
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 	"github.com/kova98/barelytics.api/handlers"
+	_ "github.com/lib/pq"
 )
 
 var (
@@ -46,7 +47,7 @@ func main() {
 
 	usersRepo := repos.NewUserRepo(db)
 	users := handlers.NewUserHandler(usersRepo)
-	hello := handlers.NewHelloHandler()
+	hello := handlers.NewViewHandler()
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	go auth.StartTokenTicker()
@@ -54,8 +55,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("OPTIONS /", cors)
 
-	mux.HandleFunc("GET /hello", public(hello.GetHello))
-	mux.HandleFunc("POST /hello", private(hello.PostHello))
+	mux.HandleFunc("POST /event", public(hello.PostView))
 
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
 
@@ -85,8 +85,8 @@ func cors(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var allowed = map[string]bool{
-		"http://localhost:3000": true,
-		"https://app.barelytics.io":    true,
+		"http://localhost:3000":     true,
+		"https://app.barelytics.io": true,
 	}
 
 	if !allowed[origin] {
