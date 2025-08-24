@@ -1,11 +1,11 @@
-DB_URL = postgresql://barelytics:zZGtkYlZKdmMbSYM@localhost:5432/barelytics?sslmode=disable
+DB_URL = postgresql://admin:admin@localhost:5432/barelytics?sslmode=disable
 
 migrate:
-	goose -dir data/migrations postgres $(DB_URL) up 
+	$(GOPATH)/bin/goose -dir data/migrations postgres $(DB_URL) up 
 	$(MAKE) schema
 	
 migrate-down:
-	goose -dir data/migrations  postgres $(DB_URL) down 
+	$(GOPATH)/bin/goose -dir data/migrations  postgres $(DB_URL) down 
 	$(MAKE) schema
 	
 schema:

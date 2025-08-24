@@ -15,3 +15,13 @@ type User struct {
 	CreatedAt   time.Time `db:"created_at"`
 	UpdatedAt   time.Time `db:"updated_at"`
 }
+
+type View struct {
+	ID        uuid.UUID `db:"id"`
+	SessionID string    `db:"session_id"`
+	URL       string    `db:"url"`
+	Referrer  string    `db:"referrer"`
+	UserAgent string    `db:"user_agent"`
+	Timestamp time.Time `db:"timestamp"`
+	Target    string    `db:"target"`
+}

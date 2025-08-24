@@ -11,9 +11,7 @@ go install github.com/pressly/goose/v3/cmd/goose@latest
 # 2. Create a new migration
 goose create add_some_column sql
 
-# 3. Set the DB_URL inside the Makefile 
-
-# 4. Apply migrations
+# 3. Apply migrations
 make migrate
 ```
 

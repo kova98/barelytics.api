@@ -4,33 +4,49 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kova98/barelytics.api/data"
+	"github.com/kova98/barelytics.api/data/repos"
+	"github.com/kova98/barelytics.api/models"
 )
 
-type Event struct {
-	SessionID string `json:"session_id"`
-	Type      string `json:"type"`
-	URL       string `json:"url"`
-	Referrer  string `json:"referrer"`
-	UserAgent string `json:"user_agent"`
-	Timestamp string `json:"timestamp"`
-	Target    string `json:"target,omitempty"`
-}
-
 type ViewHandler struct {
+	repo *repos.ViewRepo
 }
 
-func NewViewHandler() *ViewHandler {
-	return &ViewHandler{}
+func NewViewHandler(repo *repos.ViewRepo) *ViewHandler {
+	return &ViewHandler{repo}
 }
 
 func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
-	var req Event
+	var req models.View
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return BadRequest("Invalid request.")
 	}
 
-	// TODO: insert
-	slog.Info("received view event", "event", req)
+	slog.Info("event", "event", req)
 
-	return Ok(req)
+	ts, err := time.Parse(time.RFC3339, req.Timestamp)
+	if err != nil {
+		return BadRequest("Invalid timestamp format.")
+	}
+
+	view := data.View{
+		ID:        uuid.New(),
+		Timestamp: ts,
+		URL:       req.URL,
+		Referrer:  req.Referrer,
+		UserAgent: req.UserAgent,
+		Target:    req.Target,
+		SessionID: req.SessionID,
+	}
+
+	if _, err := h.repo.InsertView(view); err != nil {
+		slog.Error("failed to insert view", "error", err)
+		return InternalError(err, "post view")
+	}
+
+	return Ok(nil)
 }

@@ -47,7 +47,8 @@ func main() {
 
 	usersRepo := repos.NewUserRepo(db)
 	users := handlers.NewUserHandler(usersRepo)
-	hello := handlers.NewViewHandler()
+	viewRepo := repos.NewViewRepo(db)
+	view := handlers.NewViewHandler(viewRepo)
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	go auth.StartTokenTicker()
@@ -55,7 +56,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("OPTIONS /", cors)
 
-	mux.HandleFunc("POST /event", public(hello.PostView))
+	mux.HandleFunc("POST /event", public(view.PostView))
 
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
 
