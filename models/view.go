@@ -7,4 +7,5 @@ type View struct {
 	Target    string `json:"target,omitempty"`
 	SessionID string `json:"session_id"`
 	Timestamp string `json:"timestamp"`
+	UserID    string `json:"user_id"`
 }
