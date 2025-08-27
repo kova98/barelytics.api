@@ -41,8 +41,9 @@ func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 }
 
 func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
+	// TODO: date range
 	start := "2025-08-20"
-	end := "2025-08-26"
+	end := "2025-08-30"
 	bounceQuery := `
 		WITH session_stats AS (
 			SELECT
@@ -90,6 +91,23 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 		return datamodels.Stats{}, fmt.Errorf("get stats: %w", err)
 	}
 
+	var sessionDuration int
+	query = `
+		WITH session_durations AS (
+			SELECT
+			  session_id,
+			  EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp))) as duration_seconds
+			FROM views
+			GROUP BY session_id
+	    )
+	    SELECT AVG(duration_seconds) as avg_duration_seconds
+	    FROM session_durations;
+	`
+	err = r.db.Get(&sessionDuration, query)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get session duration: %w", err)
+	}
+
 	// TODO: date range
 	query = "SELECT url FROM views"
 	var urls []string
@@ -112,7 +130,7 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 		PageViews:       other.PageViews,
 		Visitors:        other.Visitors,
 		Sessions:        bounce.TotalSessions,
-		SessionDuration: 0, // TODO
+		SessionDuration: sessionDuration,
 		BounceRate:      bounce.BounceRate,
 		Sources:         sources,
 		Paths:           paths,
