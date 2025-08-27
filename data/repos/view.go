@@ -100,7 +100,7 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 			FROM views
 			GROUP BY session_id
 	    )
-	    SELECT AVG(duration_seconds) as avg_duration_seconds
+	    SELECT ROUND(AVG(duration_seconds)) as avg_duration_seconds
 	    FROM session_durations;
 	`
 	err = r.db.Get(&sessionDuration, query)
