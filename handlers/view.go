@@ -33,6 +33,12 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid timestamp format.")
 	}
 
+	userID, err := uuid.Parse(req.UserID)
+	if err != nil {
+		slog.Warn("event: invalid user ID format", "error", err, "userID", req.UserID)
+		return BadRequest("Invalid user ID format.")
+	}
+
 	view := data.View{
 		ID:        uuid.New(),
 		Timestamp: ts,
@@ -41,6 +47,7 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		UserAgent: req.UserAgent,
 		Target:    req.Target,
 		SessionID: req.SessionID,
+		UserID:    userID,
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {
