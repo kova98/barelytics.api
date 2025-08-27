@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/kova98/barelytics.api/data"
+	datamodels "github.com/kova98/barelytics.api/data/models"
 )
 
 type ViewRepo struct {
@@ -37,4 +38,144 @@ func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 	}
 
 	return id, nil
+}
+
+func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
+	start := "2025-08-20"
+	end := "2025-08-26"
+	bounceQuery := `
+		WITH session_stats AS (
+			SELECT
+				session_id,
+				COUNT(*) as page_views
+		  FROM views
+		  WHERE timestamp BETWEEN $1 AND $2
+		  GROUP BY session_id
+		),
+		bounce_stats AS (
+		  SELECT
+			  COUNT(*) as total_sessions,
+			  COUNT(*) FILTER (WHERE page_views = 1) as bounce_sessions
+		  FROM session_stats
+		)
+		SELECT
+		  total_sessions,
+		  (bounce_sessions::float / total_sessions * 100) as bounce_rate
+		FROM bounce_stats
+    `
+
+	var bounce struct {
+		TotalSessions int     `db:"total_sessions"`
+		BounceRate    float64 `db:"bounce_rate"`
+	}
+	err := r.db.Get(&bounce, bounceQuery, start, end)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get bounce rate: %w", err)
+	}
+
+	var other struct {
+		PageViews int `db:"page_views"`
+		Visitors  int `db:"visitors"`
+	}
+
+	query := `
+		SELECT 
+			COUNT(*) AS page_views,
+			COUNT(DISTINCT user_id) AS visitors
+		FROM views
+	`
+
+	err = r.db.Get(&other, query)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get stats: %w", err)
+	}
+
+	// TODO: date range
+	query = "SELECT url FROM views"
+	var urls []string
+	err = r.db.Select(&urls, query)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get urls: %w", err)
+	}
+
+	paths, err := r.getTopPaths(5)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top paths: %w", err)
+	}
+
+	sources, err := r.getTopSources(5)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top sources: %w", err)
+	}
+
+	stats := datamodels.Stats{
+		PageViews:       other.PageViews,
+		Visitors:        other.Visitors,
+		Sessions:        bounce.TotalSessions,
+		SessionDuration: 0, // TODO
+		BounceRate:      bounce.BounceRate,
+		Sources:         sources,
+		Paths:           paths,
+	}
+
+	return stats, nil
+}
+
+func (r *ViewRepo) getTopPaths(limit int) ([]datamodels.StatsPath, error) {
+	query := `
+  WITH path_sessions AS (
+      SELECT
+          CASE
+              WHEN url ~ '^https?://' THEN
+                  rtrim(substring(url from '^https?://[^/]+(/[^?#]*)'), '/')
+              ELSE rtrim(url, '/')
+          END as path,
+          session_id,
+          COUNT(*) as page_views
+      FROM views
+      WHERE timestamp > NOW() - INTERVAL '1 week'
+      GROUP BY path, session_id
+  )
+  SELECT
+      CASE
+          WHEN path = '' THEN '/'
+          ELSE path
+      END as path,
+      SUM(page_views) as views,
+      ROUND((COUNT(*) FILTER (WHERE page_views = 1)::numeric / COUNT(*) * 100), 2) as bounce_rate
+  FROM path_sessions
+  GROUP BY path
+  ORDER BY views DESC
+  LIMIT $1
+	`
+
+	var paths []datamodels.StatsPath
+	err := r.db.Select(&paths, query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get top paths: %w", err)
+	}
+
+	return paths, nil
+}
+
+func (r *ViewRepo) getTopSources(i int) ([]datamodels.StatsSource, error) {
+	query := `
+	  SELECT
+		  CASE
+			  WHEN referrer IS NULL OR referrer = '' THEN 'direct'
+			  ELSE split_part(split_part(referrer, '://', 2), '/', 1)
+		  END as source,
+		  COUNT(*) as views
+	  FROM views
+	  WHERE timestamp > NOW() - INTERVAL '1 week'
+	  GROUP BY source
+	  ORDER BY views DESC
+	  LIMIT $1
+`
+	var sources []datamodels.StatsSource
+	err := r.db.Select(&sources, query, i)
+	if err != nil {
+		return nil, fmt.Errorf("get top sources: %w", err)
+	}
+	return sources, nil
 }

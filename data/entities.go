@@ -24,4 +24,5 @@ type View struct {
 	UserAgent string    `db:"user_agent"`
 	Timestamp time.Time `db:"timestamp"`
 	Target    string    `db:"target"`
+	UserID    uuid.UUID `db:"user_id"`
 }

@@ -50,3 +50,13 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 
 	return Ok(nil)
 }
+
+func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
+	stats, err := h.repo.GetStats()
+	if err != nil {
+		slog.Error("failed to get view stats", "error", err)
+		return InternalError(err, "get view stats")
+	}
+
+	return Ok(stats)
+}
