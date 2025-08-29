@@ -40,10 +40,7 @@ func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 	return id, nil
 }
 
-func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
-	// TODO: date range
-	start := "2025-08-20"
-	end := "2025-08-30"
+func (r *ViewRepo) GetStats(start, end string) (datamodels.Stats, error) {
 	bounceQuery := `
 		WITH session_stats AS (
 			SELECT
@@ -84,9 +81,10 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 			COUNT(*) AS page_views,
 			COUNT(DISTINCT user_id) AS visitors
 		FROM views
+		WHERE timestamp BETWEEN $1 AND $2
 	`
 
-	err = r.db.Get(&other, query)
+	err = r.db.Get(&other, query, start, end)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get stats: %w", err)
 	}
@@ -98,30 +96,23 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 			  session_id,
 			  EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp))) as duration_seconds
 			FROM views
+			WHERE timestamp BETWEEN $1 AND $2
 			GROUP BY session_id
 	    )
 	    SELECT ROUND(AVG(duration_seconds)) as avg_duration_seconds
 	    FROM session_durations;
 	`
-	err = r.db.Get(&sessionDuration, query)
+	err = r.db.Get(&sessionDuration, query, start, end)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get session duration: %w", err)
 	}
 
-	// TODO: date range
-	query = "SELECT url FROM views"
-	var urls []string
-	err = r.db.Select(&urls, query)
-	if err != nil {
-		return datamodels.Stats{}, fmt.Errorf("get urls: %w", err)
-	}
-
-	paths, err := r.getTopPaths(5)
+	paths, err := r.getTopPaths(start, end, 5)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get top paths: %w", err)
 	}
 
-	sources, err := r.getTopSources(5)
+	sources, err := r.getTopSources(start, end, 5)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get top sources: %w", err)
 	}
@@ -139,7 +130,7 @@ func (r *ViewRepo) GetStats() (datamodels.Stats, error) {
 	return stats, nil
 }
 
-func (r *ViewRepo) getTopPaths(limit int) ([]datamodels.StatsPath, error) {
+func (r *ViewRepo) getTopPaths(start, end string, limit int) ([]datamodels.StatsPath, error) {
 	query := `
   WITH path_sessions AS (
       SELECT
@@ -151,7 +142,7 @@ func (r *ViewRepo) getTopPaths(limit int) ([]datamodels.StatsPath, error) {
           session_id,
           COUNT(*) as page_views
       FROM views
-      WHERE timestamp > NOW() - INTERVAL '1 week'
+	  WHERE timestamp BETWEEN $1 AND $2
       GROUP BY path, session_id
   )
   SELECT
@@ -164,11 +155,11 @@ func (r *ViewRepo) getTopPaths(limit int) ([]datamodels.StatsPath, error) {
   FROM path_sessions
   GROUP BY path
   ORDER BY views DESC
-  LIMIT $1
+  LIMIT $3
 	`
 
 	var paths []datamodels.StatsPath
-	err := r.db.Select(&paths, query, limit)
+	err := r.db.Select(&paths, query, start, end, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get top paths: %w", err)
 	}
@@ -176,7 +167,7 @@ func (r *ViewRepo) getTopPaths(limit int) ([]datamodels.StatsPath, error) {
 	return paths, nil
 }
 
-func (r *ViewRepo) getTopSources(i int) ([]datamodels.StatsSource, error) {
+func (r *ViewRepo) getTopSources(start, end string, i int) ([]datamodels.StatsSource, error) {
 	query := `
 	  SELECT
 		  CASE
@@ -185,13 +176,13 @@ func (r *ViewRepo) getTopSources(i int) ([]datamodels.StatsSource, error) {
 		  END as source,
 		  COUNT(*) as views
 	  FROM views
-	  WHERE timestamp > NOW() - INTERVAL '1 week'
+	  WHERE timestamp BETWEEN $1 AND $2
 	  GROUP BY source
 	  ORDER BY views DESC
-	  LIMIT $1
+	  LIMIT $3
 `
 	var sources []datamodels.StatsSource
-	err := r.db.Select(&sources, query, i)
+	err := r.db.Select(&sources, query, start, end, i)
 	if err != nil {
 		return nil, fmt.Errorf("get top sources: %w", err)
 	}

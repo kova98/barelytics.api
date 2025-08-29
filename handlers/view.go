@@ -59,9 +59,14 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 }
 
 func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
-	stats, err := h.repo.GetStats()
+	from := r.URL.Query().Get("from")
+	to := r.URL.Query().Get("to")
+	if from == "" || to == "" {
+		return BadRequest("Missing 'from' or 'to' query parameters.")
+	}
+	stats, err := h.repo.GetStats(from, to)
 	if err != nil {
-		slog.Error("failed to get view stats", "error", err)
+		slog.Error("failed to get view stats", "error", err, "from", from, "to", to)
 		return InternalError(err, "get view stats")
 	}
 

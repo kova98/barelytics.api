@@ -57,8 +57,7 @@ func main() {
 	mux.HandleFunc("OPTIONS /", cors)
 
 	mux.HandleFunc("POST /event", public(view.PostView))
-	mux.HandleFunc("GET /stats", public(view.GetStats))
-
+	mux.HandleFunc("GET /stats", private(view.GetStats))
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
 
 	sigCh := make(chan os.Signal, 1)
