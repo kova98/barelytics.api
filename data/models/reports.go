@@ -1,13 +1,18 @@
 package models
 
 type Stats struct {
-	PageViews       int           `json:"pageViews" db:"page_views"`
-	Visitors        int           `json:"visitors" db:"visitors"`
-	Sessions        int           `json:"sessions" db:"sessions"`
-	SessionDuration int           `json:"sessionDuration" db:"session_duration"`
-	BounceRate      float64       `json:"bounceRate" db:"bounce_rate"`
-	Sources         []StatsSource `json:"sources" `
-	Paths           []StatsPath   `json:"paths" `
+	Days    []StatsDay    `json:"days" `
+	Sources []StatsSource `json:"sources" `
+	Paths   []StatsPath   `json:"paths" `
+}
+
+type StatsDay struct {
+	Date            string  `json:"date" db:"date"`
+	PageViews       int     `json:"pageViews" db:"page_views"`
+	Visitors        int     `json:"visitors" db:"visitors"`
+	Sessions        int     `json:"sessions" db:"sessions"`
+	SessionDuration int     `json:"sessionDuration" db:"session_duration"`
+	BounceRate      float64 `json:"bounceRate" db:"bounce_rate"`
 }
 
 type StatsSource struct {

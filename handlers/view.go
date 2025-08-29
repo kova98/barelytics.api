@@ -64,10 +64,27 @@ func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 	if from == "" || to == "" {
 		return BadRequest("Missing 'from' or 'to' query parameters.")
 	}
-	stats, err := h.repo.GetStats(from, to)
+	current, err := h.repo.GetStats(from, to)
 	if err != nil {
 		slog.Error("failed to get view stats", "error", err, "from", from, "to", to)
 		return InternalError(err, "get view stats")
+	}
+
+	toTime, err := time.Parse(time.RFC3339, to)
+	fromTime, err := time.Parse(time.RFC3339, from)
+	diff := toTime.Sub(fromTime)
+	prevTo := toTime.Add(-diff)
+	prevFrom := fromTime.Add(-diff)
+
+	previous, err := h.repo.GetStats(prevFrom.Format(time.RFC3339), prevTo.Format(time.RFC3339))
+	if err != nil {
+		slog.Error("failed to get previous view stats", "error", err, "from", prevFrom, "to", prevTo)
+		return InternalError(err, "get previous view stats")
+	}
+
+	stats := models.GetStatsResponse{
+		Previous: previous,
+		Current:  current,
 	}
 
 	return Ok(stats)

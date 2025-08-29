@@ -1,5 +1,7 @@
 package models
 
+import "github.com/kova98/barelytics.api/data/models"
+
 type View struct {
 	URL       string `json:"url"`
 	Referrer  string `json:"referrer"`
@@ -8,4 +10,9 @@ type View struct {
 	SessionID string `json:"session_id"`
 	Timestamp string `json:"timestamp"`
 	UserID    string `json:"user_id"`
+}
+
+type GetStatsResponse struct {
+	Previous models.Stats `json:"previous"`
+	Current  models.Stats `json:"current"`
 }

@@ -2,6 +2,7 @@ package repos
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -42,68 +43,90 @@ func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 
 func (r *ViewRepo) GetStats(start, end string) (datamodels.Stats, error) {
 	bounceQuery := `
-		WITH session_stats AS (
-			SELECT
-				session_id,
-				COUNT(*) as page_views
-		  FROM views
-		  WHERE timestamp BETWEEN $1 AND $2
-		  GROUP BY session_id
-		),
-		bounce_stats AS (
-		  SELECT
-			  COUNT(*) as total_sessions,
-			  COUNT(*) FILTER (WHERE page_views = 1) as bounce_sessions
-		  FROM session_stats
-		)
+	  WITH daily_session_stats AS (
 		SELECT
-		  total_sessions,
-		  (bounce_sessions::float / total_sessions * 100) as bounce_rate
-		FROM bounce_stats
+		  DATE(timestamp) as date,
+		  session_id,
+		  COUNT(*) as page_views
+		FROM views
+		WHERE timestamp BETWEEN $1 AND $2
+		GROUP BY DATE(timestamp), session_id
+	  ),
+	  daily_bounce_stats AS (
+		SELECT
+		  date,
+		  COUNT(*) as total_sessions,
+		  COUNT(*) FILTER (WHERE page_views = 1) as bounce_sessions
+		FROM daily_session_stats
+		GROUP BY date
+	  )
+	  SELECT
+		date,
+		total_sessions,
+		(CASE
+		  WHEN total_sessions = 0 THEN 0.0
+		  ELSE (bounce_sessions::float / total_sessions * 100)
+		END) as bounce_rate
+	  FROM daily_bounce_stats
+	  ORDER BY date
     `
 
-	var bounce struct {
+	var bounce []struct {
+		Date          string  `db:"date"`
 		TotalSessions int     `db:"total_sessions"`
 		BounceRate    float64 `db:"bounce_rate"`
 	}
-	err := r.db.Get(&bounce, bounceQuery, start, end)
+	err := r.db.Select(&bounce, bounceQuery, start, end)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get bounce rate: %w", err)
 	}
 
-	var other struct {
-		PageViews int `db:"page_views"`
-		Visitors  int `db:"visitors"`
+	var other []struct {
+		Date      string `db:"date"`
+		PageViews int    `db:"page_views"`
+		Visitors  int    `db:"visitors"`
 	}
 
 	query := `
 		SELECT 
+		    DATE(timestamp) as date,
 			COUNT(*) AS page_views,
 			COUNT(DISTINCT user_id) AS visitors
 		FROM views
 		WHERE timestamp BETWEEN $1 AND $2
+		GROUP BY date
+		ORDER BY date
 	`
 
-	err = r.db.Get(&other, query, start, end)
+	err = r.db.Select(&other, query, start, end)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get stats: %w", err)
 	}
 
-	var sessionDuration int
+	var sessionDuration []struct {
+		Date     string `db:"date"`
+		Duration int    `db:"avg_duration_seconds"`
+	}
 	query = `
 		WITH session_durations AS (
 			SELECT
+			  DATE(timestamp) as date,
 			  session_id,
 			  EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp))) as duration_seconds
 			FROM views
 			WHERE timestamp BETWEEN $1 AND $2
-			GROUP BY session_id
+			GROUP BY date, session_id
 	    )
-	    SELECT ROUND(AVG(duration_seconds)) as avg_duration_seconds
-	    FROM session_durations;
+	    SELECT 
+			date,
+			COALESCE(ROUND(AVG(duration_seconds)), 0) as avg_duration_seconds
+	    FROM session_durations
+		GROUP BY date
+		ORDER BY date
 	`
-	err = r.db.Get(&sessionDuration, query, start, end)
+	err = r.db.Select(&sessionDuration, query, start, end)
 	if err != nil {
+		slog.Error("get session duration", "start", start, "end", end)
 		return datamodels.Stats{}, fmt.Errorf("get session duration: %w", err)
 	}
 
@@ -117,14 +140,23 @@ func (r *ViewRepo) GetStats(start, end string) (datamodels.Stats, error) {
 		return datamodels.Stats{}, fmt.Errorf("get top sources: %w", err)
 	}
 
+	dayStats := make([]datamodels.StatsDay, len(bounce))
+
+	for i := range bounce {
+		dayStats[i] = datamodels.StatsDay{
+			Date:            bounce[i].Date,
+			PageViews:       other[i].PageViews,
+			Visitors:        other[i].Visitors,
+			Sessions:        bounce[i].TotalSessions,
+			SessionDuration: sessionDuration[i].Duration,
+			BounceRate:      bounce[i].BounceRate,
+		}
+	}
+
 	stats := datamodels.Stats{
-		PageViews:       other.PageViews,
-		Visitors:        other.Visitors,
-		Sessions:        bounce.TotalSessions,
-		SessionDuration: sessionDuration,
-		BounceRate:      bounce.BounceRate,
-		Sources:         sources,
-		Paths:           paths,
+		Days:    dayStats,
+		Paths:   paths,
+		Sources: sources,
 	}
 
 	return stats, nil
@@ -164,6 +196,10 @@ func (r *ViewRepo) getTopPaths(start, end string, limit int) ([]datamodels.Stats
 		return nil, fmt.Errorf("get top paths: %w", err)
 	}
 
+	if len(paths) == 0 {
+		paths = []datamodels.StatsPath{}
+	}
+
 	return paths, nil
 }
 
@@ -186,5 +222,10 @@ func (r *ViewRepo) getTopSources(start, end string, i int) ([]datamodels.StatsSo
 	if err != nil {
 		return nil, fmt.Errorf("get top sources: %w", err)
 	}
+
+	if len(sources) == 0 {
+		sources = []datamodels.StatsSource{}
+	}
+
 	return sources, nil
 }
