@@ -90,3 +90,13 @@ func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 
 	return Ok(stats)
 }
+
+func (h *ViewHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result {
+	domains, err := h.repo.GetDomains()
+	if err != nil {
+		slog.Error("failed to get view domains", "error", err)
+		return InternalError(err, "get view domains")
+	}
+
+	return Ok(map[string][]string{"domains": domains})
+}

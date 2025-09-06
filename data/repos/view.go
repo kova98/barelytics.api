@@ -234,3 +234,20 @@ func (r *ViewRepo) getTopSources(start, end, domain string, limit int) ([]datamo
 
 	return sources, nil
 }
+
+func (r *ViewRepo) GetDomains() ([]string, error) {
+	query := `
+		SELECT DISTINCT split_part(split_part(url, '://', 2), '/', 1) as domain
+		FROM views
+		WHERE url IS NOT NULL AND url <> ''
+		ORDER BY domain
+	`
+
+	var domains []string
+	err := r.db.Select(&domains, query)
+	if err != nil {
+		return nil, fmt.Errorf("get domains: %w", err)
+	}
+
+	return domains, nil
+}

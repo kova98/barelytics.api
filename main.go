@@ -58,6 +58,7 @@ func main() {
 
 	mux.HandleFunc("POST /event", public(view.PostView))
 	mux.HandleFunc("GET /stats", private(view.GetStats))
+	mux.HandleFunc("GET /domains", private(view.GetDomains))
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
 
 	sigCh := make(chan os.Signal, 1)
@@ -69,7 +70,6 @@ func main() {
 			slog.Error("failed to close database connection", "error", err)
 		}
 		os.Exit(0)
-
 	}()
 
 	slog.Info("Starting server on port 8080")
