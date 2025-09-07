@@ -39,6 +39,8 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid user ID format.")
 	}
 
+	slog.Info("headers", "headers", r.Header)
+
 	view := data.View{
 		ID:        uuid.New(),
 		Timestamp: ts,
