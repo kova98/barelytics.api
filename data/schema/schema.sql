@@ -33,7 +33,10 @@ CREATE TABLE public.views (
     referrer text,
     user_agent text,
     "timestamp" timestamp with time zone DEFAULT now() NOT NULL,
-    target text
+    target text,
+    user_id uuid,
+    city text,
+    country text
 );
 
 ALTER TABLE ONLY public.goose_db_version

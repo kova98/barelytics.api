@@ -25,4 +25,6 @@ type View struct {
 	Timestamp time.Time `db:"timestamp"`
 	Target    string    `db:"target"`
 	UserID    uuid.UUID `db:"user_id"`
+	Country   string    `db:"country"`
+	City      string    `db:"city"`
 }

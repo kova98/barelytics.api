@@ -48,6 +48,8 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		Target:    req.Target,
 		SessionID: req.SessionID,
 		UserID:    userID,
+		Country:   r.Header.Get("CF-IPCountry"),
+		City:      r.Header.Get("CF-IPCity"),
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {
