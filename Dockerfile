@@ -8,6 +8,7 @@ RUN go build -o api
 
 FROM alpine:latest
 COPY --from=builder /app/api /api
+COPY --from=builder /app/loc.BIN /loc.BIN
 
 EXPOSE 8080
 CMD ["/api"]

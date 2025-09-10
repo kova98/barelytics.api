@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Nerzal/gocloak/v13"
+	"github.com/ip2location/ip2location-go/v9"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/joho/godotenv/autoload"
 	"github.com/kova98/barelytics.api/config"
@@ -44,11 +45,16 @@ func main() {
 		slog.Error("failed to run migrations", "error", err)
 		os.Exit(1)
 	}
+	locDB, err := ip2location.OpenDB("./loc.BIN")
+	if err != nil {
+		slog.Error("failed to open IP2Location database", "error", err)
+		os.Exit(1)
+	}
 
 	usersRepo := repos.NewUserRepo(db)
 	users := handlers.NewUserHandler(usersRepo)
 	viewRepo := repos.NewViewRepo(db)
-	view := handlers.NewViewHandler(viewRepo)
+	view := handlers.NewViewHandler(viewRepo, locDB)
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	go auth.StartTokenTicker()

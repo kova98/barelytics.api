@@ -4,20 +4,23 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/ip2location/ip2location-go/v9"
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 	"github.com/kova98/barelytics.api/models"
 )
 
 type ViewHandler struct {
-	repo *repos.ViewRepo
+	repo  *repos.ViewRepo
+	locDb *ip2location.DB
 }
 
-func NewViewHandler(repo *repos.ViewRepo) *ViewHandler {
-	return &ViewHandler{repo}
+func NewViewHandler(repo *repos.ViewRepo, db *ip2location.DB) *ViewHandler {
+	return &ViewHandler{repo, db}
 }
 
 func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
@@ -39,12 +42,20 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid user ID format.")
 	}
 
-	forwardedFor := r.Header.Get("X-Forwarded-For")
 	ip := r.RemoteAddr
+	forwardedFor := r.Header.Get("X-Forwarded-For")
 	if forwardedFor != "" {
-		ip = forwardedFor
+		splits := strings.Split(forwardedFor, ",")
+		ip = strings.TrimSpace(splits[0])
 	}
 	slog.Info("ip", "forwarded", forwardedFor != "", "ip", ip)
+
+	locData, err := h.locDb.Get_all(ip)
+	if err != nil {
+		slog.Warn("failed to get location data", "error", err, "ip", ip)
+	} else {
+		slog.Info("location", "country", locData.Country_short, "city", locData.City)
+	}
 
 	view := data.View{
 		ID:        uuid.New(),
@@ -55,8 +66,8 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		Target:    req.Target,
 		SessionID: req.SessionID,
 		UserID:    userID,
-		Country:   r.Header.Get("CF-IPCountry"),
-		City:      r.Header.Get("CF-IPCity"),
+		Country:   locData.Country_short,
+		City:      locData.City,
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {
