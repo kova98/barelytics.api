@@ -135,14 +135,31 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		return datamodels.Stats{}, fmt.Errorf("get session duration: %w", err)
 	}
 
-	paths, err := r.getTopPaths(start, end, domain, 5)
+	limit := 5
+
+	paths, err := r.getTopPaths(start, end, domain, limit)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get top paths: %w", err)
 	}
 
-	sources, err := r.getTopSources(start, end, domain, 5)
+	sources, err := r.getTopSources(start, end, domain, limit)
 	if err != nil {
 		return datamodels.Stats{}, fmt.Errorf("get top sources: %w", err)
+	}
+
+	deviceTypes, err := r.getTopDeviceTypes(start, end, domain, limit)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top device types: %w", err)
+	}
+
+	operatingSystems, err := r.getTopOperatingSystems(start, end, domain, limit)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top operating systems: %w", err)
+	}
+
+	browsers, err := r.getTopBrowsers(start, end, domain, limit)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top browsers: %w", err)
 	}
 
 	dayStats := make([]datamodels.StatsDay, len(bounce))
@@ -159,9 +176,12 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 	}
 
 	stats := datamodels.Stats{
-		Days:    dayStats,
-		Paths:   paths,
-		Sources: sources,
+		Days:           dayStats,
+		Paths:          paths,
+		Sources:        sources,
+		DeviceTypes:    deviceTypes,
+		DeviceOS:       operatingSystems,
+		DeviceBrowsers: browsers,
 	}
 
 	return stats, nil
@@ -252,4 +272,82 @@ func (r *ViewRepo) GetDomains() ([]string, error) {
 	}
 
 	return domains, nil
+}
+
+func (r *ViewRepo) getTopDeviceTypes(start string, end string, domain string, limit int) ([]datamodels.StatsDeviceType, error) {
+	query := `
+	  SELECT
+		  COALESCE(device_type, 'unknown') as type,
+		  COUNT(DISTINCT user_id) as visitors
+	  FROM views
+	  WHERE timestamp BETWEEN $1 AND $2
+	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  GROUP BY device_type
+	  ORDER BY visitors DESC
+	  LIMIT $4
+	`
+
+	var deviceTypes []datamodels.StatsDeviceType
+	err := r.db.Select(&deviceTypes, query, start, end, domain, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get top device types: %w", err)
+	}
+
+	if len(deviceTypes) == 0 {
+		deviceTypes = []datamodels.StatsDeviceType{}
+	}
+
+	return deviceTypes, nil
+}
+
+func (r *ViewRepo) getTopOperatingSystems(start string, end string, domain string, limit int) ([]datamodels.StatsOperatingSystem, error) {
+	query := `
+	  SELECT
+		  COALESCE(device_os, 'unknown') as os,
+		  COUNT(DISTINCT user_id) as visitors
+	  FROM views
+	  WHERE timestamp BETWEEN $1 AND $2
+	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  GROUP BY device_os
+	  ORDER BY visitors DESC
+	  LIMIT $4
+	`
+
+	var operatingSystems []datamodels.StatsOperatingSystem
+	err := r.db.Select(&operatingSystems, query, start, end, domain, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get top operating systems: %w", err)
+	}
+
+	if len(operatingSystems) == 0 {
+		operatingSystems = []datamodels.StatsOperatingSystem{}
+	}
+
+	return operatingSystems, nil
+}
+
+func (r *ViewRepo) getTopBrowsers(start string, end string, domain string, limit int) ([]datamodels.StatsBrowser, error) {
+	query := `
+	  SELECT
+		  COALESCE(device_browser, 'unknown') as browser,
+		  COUNT(DISTINCT user_id) as visitors
+	  FROM views
+	  WHERE timestamp BETWEEN $1 AND $2
+	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  GROUP BY device_browser
+	  ORDER BY visitors DESC
+	  LIMIT $4
+	`
+
+	var browsers []datamodels.StatsBrowser
+	err := r.db.Select(&browsers, query, start, end, domain, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get top browsers: %w", err)
+	}
+
+	if len(browsers) == 0 {
+		browsers = []datamodels.StatsBrowser{}
+	}
+
+	return browsers, nil
 }
