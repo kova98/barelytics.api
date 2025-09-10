@@ -52,9 +52,7 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 
 	locData, err := h.locDb.Get_all(ip)
 	if err != nil {
-		slog.Warn("failed to get location data", "error", err, "ip", ip)
-	} else {
-		slog.Info("location", "country", locData.Country_short, "city", locData.City)
+		slog.Error("failed to get location data", "error", err, "ip", ip)
 	}
 
 	view := data.View{
@@ -67,7 +65,7 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		SessionID: req.SessionID,
 		UserID:    userID,
 		Country:   locData.Country_short,
-		City:      locData.City,
+		City:      "", // TODO: Support cities
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {
