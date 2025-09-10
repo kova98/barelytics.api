@@ -17,14 +17,17 @@ type User struct {
 }
 
 type View struct {
-	ID        uuid.UUID `db:"id"`
-	SessionID string    `db:"session_id"`
-	URL       string    `db:"url"`
-	Referrer  string    `db:"referrer"`
-	UserAgent string    `db:"user_agent"`
-	Timestamp time.Time `db:"timestamp"`
-	Target    string    `db:"target"`
-	UserID    uuid.UUID `db:"user_id"`
-	Country   string    `db:"country"`
-	City      string    `db:"city"`
+	ID            uuid.UUID `db:"id"`
+	SessionID     string    `db:"session_id"`
+	URL           string    `db:"url"`
+	Referrer      string    `db:"referrer"`
+	UserAgent     string    `db:"user_agent"`
+	Timestamp     time.Time `db:"timestamp"`
+	Target        string    `db:"target"`
+	UserID        uuid.UUID `db:"user_id"`
+	Country       string    `db:"country"`
+	City          string    `db:"city"`
+	DeviceType    string    `db:"device_type"`
+	DeviceOS      string    `db:"device_os"`
+	DeviceBrowser string    `db:"device_browser"`
 }

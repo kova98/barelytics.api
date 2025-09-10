@@ -48,7 +48,6 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		splits := strings.Split(forwardedFor, ",")
 		ip = strings.TrimSpace(splits[0])
 	}
-	slog.Info("ip", "forwarded", forwardedFor != "", "ip", ip)
 
 	locData, err := h.locDb.Get_all(ip)
 	if err != nil {
@@ -56,16 +55,19 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 	}
 
 	view := data.View{
-		ID:        uuid.New(),
-		Timestamp: ts,
-		URL:       req.URL,
-		Referrer:  req.Referrer,
-		UserAgent: req.UserAgent,
-		Target:    req.Target,
-		SessionID: req.SessionID,
-		UserID:    userID,
-		Country:   locData.Country_short,
-		City:      "", // TODO: Support cities
+		ID:            uuid.New(),
+		Timestamp:     ts,
+		URL:           req.URL,
+		Referrer:      req.Referrer,
+		UserAgent:     req.UserAgent,
+		Target:        req.Target,
+		SessionID:     req.SessionID,
+		UserID:        userID,
+		Country:       locData.Country_short,
+		City:          "", // TODO: Support cities
+		DeviceBrowser: req.DeviceBrowser,
+		DeviceOS:      req.DeviceOS,
+		DeviceType:    req.DeviceType,
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {

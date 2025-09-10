@@ -20,8 +20,10 @@ func NewViewRepo(db *sqlx.DB) *ViewRepo {
 
 func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 	query := `
-		INSERT INTO views (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city)
-		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :user_id, :country, :city)
+		INSERT INTO views (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city, 
+		                   device_os, device_type, device_browser)
+		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :user_id, :country, :city, 
+		        :device_os, :device_type, :device_browser)
 		RETURNING id`
 
 	rows, err := r.db.NamedQuery(query, user)
