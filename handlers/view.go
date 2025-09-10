@@ -39,6 +39,13 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid user ID format.")
 	}
 
+	forwardedFor := r.Header.Get("X-Forwarded-For")
+	ip := r.RemoteAddr
+	if forwardedFor != "" {
+		ip = forwardedFor
+	}
+	slog.Info("ip", "forwarded", forwardedFor != "", "ip", ip)
+
 	view := data.View{
 		ID:        uuid.New(),
 		Timestamp: ts,
