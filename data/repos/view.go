@@ -162,6 +162,11 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		return datamodels.Stats{}, fmt.Errorf("get top browsers: %w", err)
 	}
 
+	countries, err := r.getTopCountries(start, end, domain, limit)
+	if err != nil {
+		return datamodels.Stats{}, fmt.Errorf("get top countries: %w", err)
+	}
+
 	dayStats := make([]datamodels.StatsDay, len(bounce))
 
 	for i := range bounce {
@@ -182,6 +187,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		DeviceTypes:    deviceTypes,
 		DeviceOS:       operatingSystems,
 		DeviceBrowsers: browsers,
+		Countries:      countries,
 	}
 
 	return stats, nil
@@ -350,4 +356,30 @@ func (r *ViewRepo) getTopBrowsers(start string, end string, domain string, limit
 	}
 
 	return browsers, nil
+}
+
+func (r *ViewRepo) getTopCountries(start string, end string, domain string, limit int) ([]datamodels.StatsCountry, error) {
+	query := `
+	  SELECT
+		  COALESCE(country, 'unknown') as country,
+		  COUNT(DISTINCT user_id) as visitors
+	  FROM views
+	  WHERE timestamp BETWEEN $1 AND $2
+	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  GROUP BY country
+	  ORDER BY visitors DESC
+	  LIMIT $4
+	`
+
+	var countries []datamodels.StatsCountry
+	err := r.db.Select(&countries, query, start, end, domain, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get top countries: %w", err)
+	}
+
+	if len(countries) == 0 {
+		countries = []datamodels.StatsCountry{}
+	}
+
+	return countries, nil
 }

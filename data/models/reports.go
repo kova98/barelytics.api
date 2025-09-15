@@ -7,6 +7,7 @@ type Stats struct {
 	DeviceTypes    []StatsDeviceType      `json:"deviceTypes" `
 	DeviceOS       []StatsOperatingSystem `json:"deviceOS"`
 	DeviceBrowsers []StatsBrowser         `json:"deviceBrowsers"`
+	Countries      []StatsCountry         `json:"countries"`
 }
 
 type StatsDay struct {
@@ -41,5 +42,10 @@ type StatsOperatingSystem struct {
 
 type StatsBrowser struct {
 	Browser  string `json:"browser"`
+	Visitors int    `json:"visitors"`
+}
+
+type StatsCountry struct {
+	Country  string `json:"country"`
 	Visitors int    `json:"visitors"`
 }
