@@ -2,6 +2,7 @@ package models
 
 import "github.com/kova98/barelytics.api/data/models"
 
+// TODO: switch to camelCase
 type View struct {
 	URL           string `json:"url"`
 	Referrer      string `json:"referrer"`
@@ -21,4 +22,8 @@ type View struct {
 type GetStatsResponse struct {
 	Previous models.Stats `json:"previous"`
 	Current  models.Stats `json:"current"`
+}
+
+type GetEventNamesResponse struct {
+	Names []string `json:"names"`
 }

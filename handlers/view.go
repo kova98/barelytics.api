@@ -129,3 +129,14 @@ func (h *ViewHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result 
 
 	return Ok(map[string][]string{"domains": domains})
 }
+
+func (h *ViewHandler) GetEventNames(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
+
+	names, err := h.repo.GetEventNames(user.ID)
+	if err != nil {
+		return InternalError(err, "get event names")
+	}
+
+	return Ok(models.GetEventNamesResponse{Names: names})
+}

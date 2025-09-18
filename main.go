@@ -68,6 +68,7 @@ func main() {
 	mux.HandleFunc("OPTIONS /", cors)
 
 	mux.HandleFunc("POST /event", public(view.PostView))
+	mux.HandleFunc("GET /event/names", private(view.GetEventNames))
 	mux.HandleFunc("GET /stats", private(view.GetStats))
 	mux.HandleFunc("GET /domains", private(view.GetDomains))
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
