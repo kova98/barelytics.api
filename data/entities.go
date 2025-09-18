@@ -34,3 +34,12 @@ type View struct {
 	Name          string    `db:"name"`
 	ClientID      uuid.UUID `db:"client_id"`
 }
+
+type Goal struct {
+	ID        uuid.UUID `db:"id"`
+	ClientID  uuid.UUID `db:"client_id"`
+	Name      string    `db:"name"`
+	Events    []string  `db:"events"`
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+}

@@ -1,12 +1,13 @@
 package repos
 
 import (
-	"github.com/kova98/barelytics.api/data"
 	"database/sql"
 	"errors"
 	"fmt"
+
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/kova98/barelytics.api/data"
 )
 
 type UserRepo struct {
@@ -17,7 +18,7 @@ func NewUserRepo(db *sqlx.DB) *UserRepo {
 	return &UserRepo{db}
 }
 
-func (r UserRepo) InsertUser(user data.User) (uuid.UUID, error) {
+func (r *UserRepo) InsertUser(user data.User) (uuid.UUID, error) {
 	query := `
 		INSERT INTO users (id, name, email, avatar) 
 		VALUES (:id, :name, :email, :avatar)
@@ -40,7 +41,7 @@ func (r UserRepo) InsertUser(user data.User) (uuid.UUID, error) {
 	return id, nil
 }
 
-func (r UserRepo) GetUserByID(id uuid.UUID) (*data.User, error) {
+func (r *UserRepo) GetUserByID(id uuid.UUID) (*data.User, error) {
 	var user data.User
 	query := "SELECT * FROM users WHERE id = $1"
 	err := r.db.Get(&user, query, id)

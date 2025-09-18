@@ -51,12 +51,17 @@ func main() {
 		os.Exit(1)
 	}
 
-	usersRepo := repos.NewUserRepo(db)
-	users := handlers.NewUserHandler(usersRepo)
-	viewRepo := repos.NewViewRepo(db)
-	view := handlers.NewViewHandler(viewRepo, locDB)
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
+
+	usersRepo := repos.NewUserRepo(db)
+	viewRepo := repos.NewViewRepo(db)
+	goalRepo := repos.NewGoalRepo(db)
+
+	users := handlers.NewUserHandler(usersRepo)
+	view := handlers.NewViewHandler(viewRepo, locDB)
 	auth = handlers.NewAuthHandler(keycloakClient)
+	goal := handlers.NewGoalHandler(goalRepo)
+
 	go auth.StartTokenTicker()
 
 	mux := http.NewServeMux()
@@ -66,6 +71,11 @@ func main() {
 	mux.HandleFunc("GET /stats", private(view.GetStats))
 	mux.HandleFunc("GET /domains", private(view.GetDomains))
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
+
+	mux.HandleFunc("POST /goals", private(goal.CreateGoal))
+	mux.HandleFunc("GET /goals", private(goal.GetGoals))
+	mux.HandleFunc("PUT /goals/{id}", private(goal.UpdateGoal))
+	mux.HandleFunc("DELETE /goals/{id}", private(goal.DeleteGoal))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
