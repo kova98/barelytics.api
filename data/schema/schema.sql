@@ -36,7 +36,13 @@ CREATE TABLE public.views (
     target text,
     user_id uuid,
     city text,
-    country text
+    country text,
+    device_os text,
+    device_type text,
+    device_browser text,
+    type text DEFAULT 'page_view'::text,
+    name text,
+    client_id uuid
 );
 
 ALTER TABLE ONLY public.goose_db_version

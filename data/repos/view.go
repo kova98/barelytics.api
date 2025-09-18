@@ -21,9 +21,9 @@ func NewViewRepo(db *sqlx.DB) *ViewRepo {
 func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 	query := `
 		INSERT INTO views (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city, 
-		                   device_os, device_type, device_browser)
+		                   device_os, device_type, device_browser, type, name, client_id)
 		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :user_id, :country, :city, 
-		        :device_os, :device_type, :device_browser)
+		        :device_os, :device_type, :device_browser, :type, :name, :client_id)
 		RETURNING id`
 
 	rows, err := r.db.NamedQuery(query, user)
@@ -53,6 +53,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		FROM views
 		WHERE timestamp BETWEEN $1 AND $2
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+		AND type = 'page_view'
 		GROUP BY DATE(timestamp), session_id
 	  ),
 	  daily_bounce_stats AS (
@@ -98,6 +99,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		FROM views
 		WHERE timestamp BETWEEN $1 AND $2
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+		AND type = 'page_view'
 		GROUP BY date
 		ORDER BY date
 	`
@@ -120,6 +122,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 			FROM views
 			WHERE timestamp BETWEEN $1 AND $2
 			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+			AND type = 'page_view'
 			GROUP BY date, session_id
 	    )
 	    SELECT 
@@ -207,6 +210,7 @@ func (r *ViewRepo) getTopPaths(start, end, domain string, limit int) ([]datamode
       FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
       GROUP BY path, session_id
   )
   SELECT
@@ -246,6 +250,7 @@ func (r *ViewRepo) getTopSources(start, end, domain string, limit int) ([]datamo
 	  FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
 	  GROUP BY source
 	  ORDER BY views DESC
 	  LIMIT $4
@@ -288,6 +293,7 @@ func (r *ViewRepo) getTopDeviceTypes(start string, end string, domain string, li
 	  FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
 	  GROUP BY device_type
 	  ORDER BY visitors DESC
 	  LIMIT $4
@@ -314,6 +320,7 @@ func (r *ViewRepo) getTopOperatingSystems(start string, end string, domain strin
 	  FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
 	  GROUP BY device_os
 	  ORDER BY visitors DESC
 	  LIMIT $4
@@ -340,6 +347,7 @@ func (r *ViewRepo) getTopBrowsers(start string, end string, domain string, limit
 	  FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
 	  GROUP BY device_browser
 	  ORDER BY visitors DESC
 	  LIMIT $4
@@ -366,6 +374,7 @@ func (r *ViewRepo) getTopCountries(start string, end string, domain string, limi
 	  FROM views
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND type = 'page_view'
 	  GROUP BY country
 	  ORDER BY visitors DESC
 	  LIMIT $4

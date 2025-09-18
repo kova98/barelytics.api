@@ -54,20 +54,29 @@ func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
 		slog.Error("failed to get location data", "error", err, "ip", ip)
 	}
 
+	clientID, err := uuid.Parse(req.ClientId)
+	if err != nil {
+		slog.Warn("event: invalid client ID format", "error", err, "clientID", req.ClientId)
+		return BadRequest("Invalid client ID format.")
+	}
+
 	view := data.View{
 		ID:            uuid.New(),
-		Timestamp:     ts,
+		SessionID:     req.SessionID,
 		URL:           req.URL,
 		Referrer:      req.Referrer,
 		UserAgent:     req.UserAgent,
+		Timestamp:     ts,
 		Target:        req.Target,
-		SessionID:     req.SessionID,
 		UserID:        userID,
 		Country:       locData.Country_short,
 		City:          "", // TODO: Support cities
-		DeviceBrowser: req.DeviceBrowser,
-		DeviceOS:      req.DeviceOS,
 		DeviceType:    req.DeviceType,
+		DeviceOS:      req.DeviceOS,
+		DeviceBrowser: req.DeviceBrowser,
+		Type:          req.Type,
+		Name:          req.Name,
+		ClientID:      clientID,
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {

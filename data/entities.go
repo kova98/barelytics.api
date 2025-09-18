@@ -30,4 +30,7 @@ type View struct {
 	DeviceType    string    `db:"device_type"`
 	DeviceOS      string    `db:"device_os"`
 	DeviceBrowser string    `db:"device_browser"`
+	Type          string    `db:"type"`
+	Name          string    `db:"name"`
+	ClientID      uuid.UUID `db:"client_id"`
 }

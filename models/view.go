@@ -13,6 +13,9 @@ type View struct {
 	DeviceType    string `json:"device_type,omitempty"`
 	DeviceOS      string `json:"device_os,omitempty"`
 	DeviceBrowser string `json:"device_browser,omitempty"`
+	Type          string `json:"type,omitempty"`
+	Name          string `json:"name,omitempty"`
+	ClientId      string `json:"client_id,omitempty"`
 }
 
 type GetStatsResponse struct {
