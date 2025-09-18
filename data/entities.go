@@ -16,6 +16,7 @@ type User struct {
 	UpdatedAt   time.Time `db:"updated_at"`
 }
 
+// TODO: Rename to Event
 type View struct {
 	ID            uuid.UUID `db:"id"`
 	SessionID     string    `db:"session_id"`

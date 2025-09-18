@@ -56,7 +56,17 @@ func (h *GoalHandler) GetGoals(w http.ResponseWriter, r *http.Request) Result {
 		return InternalError(err, "get goals: ")
 	}
 
-	return Ok(goals)
+	res := &models.GetGoalsResponse{Goals: make([]models.Goal, 0)}
+	for _, g := range goals {
+		res.Goals = append(res.Goals, models.Goal{
+			ID:       g.ID,
+			ClientID: g.ClientID,
+			Name:     g.Name,
+			Events:   g.Events,
+		})
+	}
+
+	return Ok(res)
 }
 
 func (h *GoalHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) Result {
