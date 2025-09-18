@@ -16,3 +16,11 @@ make migrate
 ```
 
 Running `make migrate` will write the current schema into the `/data/schema/schema.sql` file.
+
+Migrations are also automatically applied when the server starts.
+
+To undo the last migration, run:
+
+```bash
+make migrate-down
+```
