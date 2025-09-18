@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 type User struct {
@@ -37,10 +38,10 @@ type View struct {
 }
 
 type Goal struct {
-	ID        uuid.UUID `db:"id"`
-	ClientID  uuid.UUID `db:"client_id"`
-	Name      string    `db:"name"`
-	Events    []string  `db:"events"`
-	CreatedAt time.Time `db:"created_at"`
-	UpdatedAt time.Time `db:"updated_at"`
+	ID        uuid.UUID      `db:"id"`
+	ClientID  uuid.UUID      `db:"client_id"`
+	Name      string         `db:"name"`
+	Events    pq.StringArray `db:"events"`
+	CreatedAt time.Time      `db:"created_at"`
+	UpdatedAt time.Time      `db:"updated_at"`
 }

@@ -35,17 +35,17 @@ func (h *GoalHandler) CreateGoal(w http.ResponseWriter, r *http.Request) Result 
 	}
 
 	goal := data.Goal{
+		ID:       uuid.New(),
 		ClientID: user.ID,
 		Name:     req.Name,
 		Events:   req.Events,
 	}
 
-	created, err := h.repo.CreateGoal(goal)
-	if err != nil {
+	if err := h.repo.CreateGoal(goal); err != nil {
 		return InternalError(err, "create goal: ")
 	}
 
-	return Ok(created)
+	return Created(goal.ID)
 }
 
 func (h *GoalHandler) GetGoals(w http.ResponseWriter, r *http.Request) Result {

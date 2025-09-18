@@ -16,30 +16,18 @@ func NewGoalRepo(db *sqlx.DB) *GoalRepo {
 	return &GoalRepo{db}
 }
 
-func (r *GoalRepo) CreateGoal(goal data.Goal) (*data.Goal, error) {
-	goal.ID = uuid.New()
-
+func (r *GoalRepo) CreateGoal(goal data.Goal) error {
 	query := `
 		INSERT INTO goals (id, client_id, name, events) 
-		VALUES (:id, :client_id, :name, :events)
-		RETURNING id, client_id, name, events, created_at, updated_at`
+		VALUES (:id, :client_id, :name, :events)`
 
 	rows, err := r.db.NamedQuery(query, goal)
 	if err != nil {
-		return nil, fmt.Errorf("create goal: %w", err)
+		return fmt.Errorf("create goal: %w", err)
 	}
 	defer rows.Close()
 
-	if rows.Next() {
-		var created data.Goal
-		err = rows.StructScan(&created)
-		if err != nil {
-			return nil, err
-		}
-		return &created, nil
-	}
-
-	return nil, fmt.Errorf("failed to create goal")
+	return nil
 }
 
 func (r *GoalRepo) GetGoalsByClientID(clientID uuid.UUID) ([]data.Goal, error) {
