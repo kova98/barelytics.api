@@ -38,7 +38,8 @@ type View struct {
 }
 
 type Goal struct {
-	ID        uuid.UUID      `db:"id"`
+	ID uuid.UUID `db:"id"`
+	// TODO: Rename to DistinctID
 	ClientID  uuid.UUID      `db:"client_id"`
 	Name      string         `db:"name"`
 	Events    pq.StringArray `db:"events"`

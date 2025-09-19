@@ -12,6 +12,7 @@ import (
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 	"github.com/kova98/barelytics.api/models"
+	"github.com/kova98/barelytics.api/util"
 )
 
 type ViewHandler struct {
@@ -100,13 +101,12 @@ func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 		return InternalError(err, "get view stats")
 	}
 
-	toTime, err := time.Parse(time.RFC3339, to)
-	fromTime, err := time.Parse(time.RFC3339, from)
-	diff := toTime.Sub(fromTime)
-	prevTo := toTime.Add(-diff)
-	prevFrom := fromTime.Add(-diff)
+	prevFrom, prevTo, err := util.GetPreviousDates(from, to)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
 
-	previous, err := h.repo.GetStats(prevFrom.Format(time.RFC3339), prevTo.Format(time.RFC3339), domain)
+	previous, err := h.repo.GetStats(prevFrom, prevTo, domain)
 	if err != nil {
 		slog.Error("failed to get previous view stats", "error", err, "from", prevFrom, "to", prevTo)
 		return InternalError(err, "get previous view stats")

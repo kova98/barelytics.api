@@ -8,6 +8,7 @@ import (
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 	"github.com/kova98/barelytics.api/models"
+	"github.com/kova98/barelytics.api/util"
 )
 
 type GoalHandler struct {
@@ -146,4 +147,51 @@ func (h *GoalHandler) GetGoal(w http.ResponseWriter, r *http.Request) Result {
 	}
 
 	return Ok(res)
+}
+
+func (h *GoalHandler) GetGoalData(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
+
+	id := r.PathValue("id")
+	goalID, err := uuid.Parse(id)
+	if err != nil {
+		return BadRequest("Invalid Goal ID.")
+	}
+
+	domain := r.URL.Query().Get("domain")
+	from := r.URL.Query().Get("from")
+	to := r.URL.Query().Get("to")
+	if from == "" || to == "" {
+		return BadRequest("Missing 'from' or 'to' query parameters.")
+	}
+
+	goal, err := h.repo.GetGoalByID(goalID, user.ID)
+	if err != nil {
+		return InternalError(err, "get goal: ")
+	}
+	if goal.ID == uuid.Nil {
+		return NotFound("Goal not found.")
+	}
+	prevFrom, prevTo, err := util.GetPreviousDates(from, to)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	previous, err := h.repo.GetGoalConversionData(goal.Events, user.ID, prevFrom, prevTo, domain)
+	if err != nil {
+		return InternalError(err, "get previous goal conversion data: ")
+	}
+
+	current, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, domain)
+	if err != nil {
+		return InternalError(err, "get goal conversion data: ")
+	}
+
+	response := models.GetGoalDataResponse{
+		Name:     goal.Name,
+		Current:  current,
+		Previous: previous,
+	}
+
+	return Ok(response)
 }

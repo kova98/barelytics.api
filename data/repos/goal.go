@@ -6,6 +6,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/kova98/barelytics.api/data"
+	"github.com/kova98/barelytics.api/models"
+	"github.com/lib/pq"
 )
 
 type GoalRepo struct {
@@ -75,4 +77,71 @@ func (r *GoalRepo) GetGoalByID(goalID uuid.UUID, clientID uuid.UUID) (*data.Goal
 	}
 
 	return &goal, nil
+}
+
+func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, startDate, endDate, domain string) (models.GoalData, error) {
+	var totalVisitors int
+	totalQuery := `
+		SELECT COUNT(DISTINCT user_id) 
+		FROM views 
+		WHERE timestamp BETWEEN $1 AND $2 
+		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+		AND type = 'custom' 
+		AND client_id = $4`
+
+	err := r.db.Get(&totalVisitors, totalQuery, startDate, endDate, domain, clientID)
+	if err != nil {
+		return models.GoalData{}, fmt.Errorf("get total visitors: %w", err)
+	}
+
+	type EventCount struct {
+		EventName string `db:"event_name"`
+		Count     int    `db:"count"`
+	}
+
+	var eventCounts []EventCount
+	eventQuery := `
+		SELECT name as event_name, COUNT(DISTINCT user_id) as count 
+		FROM views 
+		WHERE name = ANY($5) 
+		AND type = 'custom' 
+		AND timestamp BETWEEN $1 AND $2 
+		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+		AND client_id = $4 
+		GROUP BY name`
+
+	err = r.db.Select(&eventCounts, eventQuery, startDate, endDate, domain, clientID, pq.Array(events))
+	if err != nil {
+		return models.GoalData{}, fmt.Errorf("get event counts: %w", err)
+	}
+
+	eventMap := make(map[string]int)
+	for _, ec := range eventCounts {
+		eventMap[ec.EventName] = ec.Count
+	}
+
+	steps := make([]models.GoalStep, len(events))
+	for i, eventName := range events {
+		count := eventMap[eventName]
+		conversion := 0.0
+		if totalVisitors > 0 {
+			conversion = float64(count) / float64(totalVisitors) * 100
+		}
+
+		steps[i] = models.GoalStep{
+			Name:       eventName,
+			Count:      count,
+			Conversion: conversion,
+		}
+	}
+
+	finalConversion := 0.0
+	if len(steps) > 0 {
+		finalConversion = steps[len(steps)-1].Conversion
+	}
+
+	return models.GoalData{
+		Conversion: finalConversion,
+		Steps:      steps,
+	}, nil
 }
