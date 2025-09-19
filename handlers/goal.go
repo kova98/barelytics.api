@@ -120,3 +120,30 @@ func (h *GoalHandler) DeleteGoal(w http.ResponseWriter, r *http.Request) Result 
 
 	return Ok(nil)
 }
+
+func (h *GoalHandler) GetGoal(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
+
+	id := r.PathValue("id")
+	goalID, err := uuid.Parse(id)
+	if err != nil {
+		return BadRequest("Invalid Goal ID.")
+	}
+
+	goal, err := h.repo.GetGoalByID(goalID, user.ID)
+	if err != nil {
+		return InternalError(err, "get goal: ")
+	}
+	if goal.ID == uuid.Nil {
+		return NotFound("Goal not found.")
+	}
+
+	res := models.Goal{
+		ID:       goal.ID,
+		ClientID: goal.ClientID,
+		Name:     goal.Name,
+		Events:   goal.Events,
+	}
+
+	return Ok(res)
+}

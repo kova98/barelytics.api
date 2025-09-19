@@ -65,3 +65,14 @@ func (r *GoalRepo) DeleteGoal(goalID, clientID uuid.UUID) error {
 
 	return nil
 }
+
+func (r *GoalRepo) GetGoalByID(goalID uuid.UUID, clientID uuid.UUID) (*data.Goal, error) {
+	var goal data.Goal
+	query := "SELECT id, client_id, name, events, created_at, updated_at FROM goals WHERE id = $1 AND client_id = $2"
+	err := r.db.Get(&goal, query, goalID, clientID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &goal, nil
+}
