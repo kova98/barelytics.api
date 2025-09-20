@@ -36,3 +36,15 @@ type GetGoalDataResponse struct {
 	Previous GoalData `json:"previous"`
 	Current  GoalData `json:"current"`
 }
+
+type GoalsDataResponse struct {
+	Goals []GoalSummary `json:"goals"`
+}
+
+type GoalSummary struct {
+	Id                 uuid.UUID `json:"id"`
+	Name               string    `json:"name"`
+	CurrentConversion  float64   `json:"currentConversion"`
+	PreviousConversion float64   `json:"previousConversion"`
+	Change             float64   `json:"change"`
+}

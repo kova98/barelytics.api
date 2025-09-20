@@ -75,6 +75,7 @@ func main() {
 
 	mux.HandleFunc("POST /goals", private(goal.CreateGoal))
 	mux.HandleFunc("GET /goals", private(goal.GetGoals))
+	mux.HandleFunc("GET /goals/data", private(goal.GetGoalsData))
 	mux.HandleFunc("GET /goals/{id}", private(goal.GetGoal))
 	mux.HandleFunc("GET /goals/{id}/data", private(goal.GetGoalData))
 	mux.HandleFunc("PUT /goals/{id}", private(goal.UpdateGoal))

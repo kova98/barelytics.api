@@ -195,3 +195,57 @@ func (h *GoalHandler) GetGoalData(w http.ResponseWriter, r *http.Request) Result
 
 	return Ok(response)
 }
+
+func (h *GoalHandler) GetGoalsData(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
+
+	domain := r.URL.Query().Get("domain")
+	from := r.URL.Query().Get("from")
+	to := r.URL.Query().Get("to")
+	if from == "" || to == "" {
+		return BadRequest("Missing 'from' or 'to' query parameters.")
+	}
+
+	prevFrom, prevTo, err := util.GetPreviousDates(from, to)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	goals, err := h.repo.GetGoalsByClientID(user.ID)
+	if err != nil {
+		return InternalError(err, "get goals: ")
+	}
+
+	// TODO: Should this be optimized to use fewer queries?
+	res := models.GoalsDataResponse{Goals: make([]models.GoalSummary, 0)}
+	for _, goal := range goals {
+		current, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, domain)
+		if err != nil {
+			return InternalError(err, "get current goal conversion data: ")
+		}
+
+		previous, err := h.repo.GetGoalConversionData(goal.Events, user.ID, prevFrom, prevTo, domain)
+		if err != nil {
+			return InternalError(err, "get previous goal conversion data: ")
+		}
+
+		change := 0.0
+		if previous.Conversion > 0 {
+			change = ((current.Conversion - previous.Conversion) / previous.Conversion) * 100
+		} else {
+			change = current.Conversion
+		}
+
+		summary := models.GoalSummary{
+			Id:                 goal.ID,
+			Name:               goal.Name,
+			CurrentConversion:  current.Conversion,
+			PreviousConversion: previous.Conversion,
+			Change:             change,
+		}
+
+		res.Goals = append(res.Goals, summary)
+	}
+
+	return Ok(res)
+}
