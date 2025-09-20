@@ -48,3 +48,20 @@ type GoalSummary struct {
 	PreviousConversion float64   `json:"previousConversion"`
 	Change             float64   `json:"change"`
 }
+
+type GoalDay struct {
+	Date       string  `json:"date" db:"date"`
+	Conversion float64 `json:"conversion"`
+	Visitors   int     `json:"visitors"`
+}
+
+type GoalDailyData struct {
+	Days []GoalDay `json:"days"`
+}
+
+type GetGoalDailyDataResponse struct {
+	Name     string        `json:"name"`
+	Current  GoalDailyData `json:"current"`
+	Previous GoalDailyData `json:"previous"`
+	Steps    []GoalStep    `json:"steps"`
+}
