@@ -1,6 +1,8 @@
 package repos
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -91,6 +93,9 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 
 	err := r.db.Get(&totalVisitors, totalQuery, startDate, endDate, domain, clientID)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.GoalData{}, nil
+		}
 		return models.GoalData{}, fmt.Errorf("get total visitors: %w", err)
 	}
 
@@ -112,6 +117,9 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 
 	err = r.db.Select(&eventCounts, eventQuery, startDate, endDate, domain, clientID, pq.Array(events))
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.GoalData{}, nil
+		}
 		return models.GoalData{}, fmt.Errorf("get event counts: %w", err)
 	}
 
@@ -193,6 +201,9 @@ func (r *GoalRepo) GetGoalDailyData(lastEvent string, clientID uuid.UUID, startD
 
 	err := r.db.Select(&results, query, startDate, endDate, domain, clientID, lastEvent)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.GoalDailyData{}, nil
+		}
 		return models.GoalDailyData{}, fmt.Errorf("get daily goal data: %w", err)
 	}
 
