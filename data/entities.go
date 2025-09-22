@@ -46,3 +46,10 @@ type Goal struct {
 	CreatedAt time.Time      `db:"created_at"`
 	UpdatedAt time.Time      `db:"updated_at"`
 }
+
+type Replay struct {
+	ID        int       `db:"id"`
+	SessionID string    `db:"session_id"`
+	ClientID  string    `db:"client_id"`
+	Timestamp time.Time `db:"timestamp"`
+}

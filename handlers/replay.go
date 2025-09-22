@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -19,9 +18,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/kova98/barelytics.api/config"
 	"github.com/kova98/barelytics.api/data"
-	"github.com/kova98/barelytics.api/data/models"
 	"github.com/kova98/barelytics.api/data/repos"
-	appModels "github.com/kova98/barelytics.api/models"
+	"github.com/kova98/barelytics.api/models"
 )
 
 type ReplayHandler struct {
@@ -48,37 +46,33 @@ func NewReplayHandler(repo *repos.ReplayRepo) *ReplayHandler {
 }
 
 func (h *ReplayHandler) CreateReplay(w http.ResponseWriter, r *http.Request) Result {
-	var req appModels.ReplayRequest
+	var req models.ReplayRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return BadRequest("Invalid request.")
 	}
 
-	// Compress the events data
-	var buf bytes.Buffer
-	gzWriter := gzip.NewWriter(&buf)
-	if _, err := gzWriter.Write(req.Events); err != nil {
-		return InternalError(err, "create session: gzip write")
-	}
-	gzWriter.Close()
-
-	// File path: sessions/{client_id}/{session_id}/{timestamp}.json.gz
-	key := fmt.Sprintf("%s/%s/%s.json.gz", req.ClientID, req.SessionID, time.Now().Format("20060102-150405"))
+	key := fmt.Sprintf("%s/%s/%s.json", req.ClientID, req.SessionID, time.Now().Format("20060102-150405"))
 
 	_, err := h.s3Client.PutObjectWithContext(context.Background(), &s3.PutObjectInput{
-		Bucket:          aws.String("session-replays"),
-		Key:             aws.String(key),
-		Body:            bytes.NewReader(buf.Bytes()),
-		ContentType:     aws.String("application/gzip"),
-		ContentEncoding: aws.String("gzip"),
+		Bucket:      aws.String("session-replays"),
+		Key:         aws.String(key),
+		Body:        bytes.NewReader(req.Events),
+		ContentType: aws.String("application/json"),
 	})
 
 	if err != nil {
 		return InternalError(err, "create session: s3 put object")
 	}
 
-	replay := &models.Replay{
+	ts, err := time.Parse(time.RFC3339, req.Timestamp)
+	if err != nil {
+		return BadRequest("Invalid timestamp format.")
+	}
+
+	replay := data.Replay{
 		SessionID: req.SessionID,
 		ClientID:  req.ClientID,
+		Timestamp: ts,
 	}
 
 	if err := h.repo.CreateReplay(replay); err != nil {
@@ -88,15 +82,23 @@ func (h *ReplayHandler) CreateReplay(w http.ResponseWriter, r *http.Request) Res
 	return Ok(nil)
 }
 
-func (h *ReplayHandler) GetSessions(w http.ResponseWriter, r *http.Request) Result {
+func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Result {
 	user := r.Context().Value("user").(data.User)
 
-	sessions, err := h.repo.GetReplaysByClientID(user.ID)
+	replays, err := h.repo.GetReplaysByClientID(user.ID)
 	if err != nil {
-		return InternalError(err, "get sessions")
+		return InternalError(err, "get replays")
 	}
 
-	return Ok(sessions)
+	res := models.ReplayResponse{Replays: []models.Replay{}}
+	for _, r := range replays {
+		res.Replays = append(res.Replays, models.Replay{
+			SessionID: r.SessionID,
+			Timestamp: r.Timestamp.Format(time.RFC3339),
+		})
+	}
+
+	return Ok(res)
 }
 
 func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Result {
@@ -138,29 +140,20 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 			continue
 		}
 
-		gzReader, err := gzip.NewReader(result.Body)
-		if err != nil {
-			slog.Error("Failed to decompress session file", "key", *obj.Key, "error", err)
-			result.Body.Close()
-			continue
-		}
-
-		data, err := io.ReadAll(gzReader)
+		fileData, err := io.ReadAll(result.Body)
 		if err != nil {
 			slog.Error("Failed to read session file", "key", *obj.Key, "error", err)
-			gzReader.Close()
 			result.Body.Close()
 			continue
 		}
 
 		var events []json.RawMessage
-		if err := json.Unmarshal(data, &events); err != nil {
+		if err := json.Unmarshal(fileData, &events); err != nil {
 			slog.Error("Failed to parse session events", "key", *obj.Key, "error", err)
 		} else {
 			allEvents = append(allEvents, events...)
 		}
 
-		gzReader.Close()
 		result.Body.Close()
 	}
 

@@ -84,7 +84,7 @@ func main() {
 	mux.HandleFunc("DELETE /goals/{id}", private(goal.DeleteGoal))
 
 	mux.HandleFunc("POST /replays", public(session.CreateReplay))
-	mux.HandleFunc("GET /replays", private(session.GetSessions))
+	mux.HandleFunc("GET /replays", private(session.GetReplays))
 	mux.HandleFunc("GET /replays/{id}/data", private(session.GetReplayData))
 
 	sigCh := make(chan os.Signal, 1)
