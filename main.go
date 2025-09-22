@@ -56,11 +56,13 @@ func main() {
 	usersRepo := repos.NewUserRepo(db)
 	viewRepo := repos.NewViewRepo(db)
 	goalRepo := repos.NewGoalRepo(db)
+	sessionRepo := repos.NewReplayRepo(db)
 
 	users := handlers.NewUserHandler(usersRepo)
 	view := handlers.NewViewHandler(viewRepo, locDB)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	goal := handlers.NewGoalHandler(goalRepo)
+	session := handlers.NewReplayHandler(sessionRepo)
 
 	go auth.StartTokenTicker()
 
@@ -80,6 +82,10 @@ func main() {
 	mux.HandleFunc("GET /goals/{id}/data", private(goal.GetGoalData))
 	mux.HandleFunc("PUT /goals/{id}", private(goal.UpdateGoal))
 	mux.HandleFunc("DELETE /goals/{id}", private(goal.DeleteGoal))
+
+	mux.HandleFunc("POST /replays", public(session.CreateReplay))
+	mux.HandleFunc("GET /replays", private(session.GetSessions))
+	mux.HandleFunc("GET /replays/{id}/data", private(session.GetReplayData))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)

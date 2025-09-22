@@ -24,3 +24,18 @@ To undo the last migration, run:
 ```bash
 make migrate-down
 ```
+
+### Object Storage
+
+We use MinIO for storing sessions in object storage. To run a local instance, 
+
+1. Run MinIO
+```bash
+# 1. Start MinIO
+docker compose up -d minio
+
+# 2. Initialize the bucket
+make init-minio
+```
+
+

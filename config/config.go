@@ -17,6 +17,9 @@ type AppConfig struct {
 	KeycloakURL          string
 	PostgresURL          string
 	AppEnv               string // EnvDevelopment or EnvProduction
+	StorageURL           string
+	StorageID            string
+	StorageSecret        string
 }
 
 var Config AppConfig
@@ -24,11 +27,15 @@ var Config AppConfig
 func LoadConfig() {
 	cfg := AppConfig{}
 
+	cfg.AppEnv = os.Getenv("APP_ENV")
 	cfg.KeycloakClientID = loadRequired("KEYCLOAK_CLIENT_ID")
 	cfg.KeycloakClientSecret = loadRequired("KEYCLOAK_CLIENT_SECRET")
 	cfg.KeycloakRealm = loadRequired("KEYCLOAK_REALM")
 	cfg.KeycloakURL = loadRequired("KEYCLOAK_URL")
 	cfg.PostgresURL = loadRequired("POSTGRES_URL")
+	cfg.StorageURL = loadRequired("STORAGE_URL")
+	cfg.StorageID = loadRequired("STORAGE_ID")
+	cfg.StorageSecret = loadRequired("STORAGE_SECRET")
 
 	Config = cfg
 }
