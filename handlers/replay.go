@@ -90,11 +90,20 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return InternalError(err, "get replays")
 	}
 
-	res := models.ReplayResponse{Replays: []models.Replay{}}
+	// Group replays by SessionID and get the earliest timestamp for each session
+	grouped := make(map[string]data.Replay)
 	for _, r := range replays {
+		if existing, found := grouped[r.SessionID]; !found || r.Timestamp.Before(existing.Timestamp) {
+			grouped[r.SessionID] = r
+		}
+	}
+
+	res := models.ReplayResponse{Replays: []models.Replay{}}
+	for _, r := range grouped {
 		res.Replays = append(res.Replays, models.Replay{
 			SessionID: r.SessionID,
 			Timestamp: r.Timestamp.Format(time.RFC3339),
+			ID:        r.ID,
 		})
 	}
 
@@ -137,14 +146,14 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 		})
 		if err != nil {
 			slog.Error("Failed to download session file", "key", *obj.Key, "error", err)
-			continue
+			return InternalError(err, "download session file")
 		}
 
 		fileData, err := io.ReadAll(result.Body)
 		if err != nil {
 			slog.Error("Failed to read session file", "key", *obj.Key, "error", err)
 			result.Body.Close()
-			continue
+			return InternalError(err, "read session file")
 		}
 
 		var events []json.RawMessage
@@ -155,6 +164,47 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 		}
 
 		result.Body.Close()
+	}
+
+	type event struct {
+		Type int `json:"type"`
+	}
+
+	// Deserialize event 1 and 2 to check their types
+	if len(allEvents) >= 2 {
+		var event1, event2 event
+		if err := json.Unmarshal(allEvents[0], &event1); err != nil {
+			slog.Error("Failed to parse first event", "error", err)
+		}
+		if err := json.Unmarshal(allEvents[1], &event2); err != nil {
+			slog.Error("Failed to parse second event", "error", err)
+		}
+
+		if event1.Type != 4 {
+			slog.Warn("First event is not '4'", "event1_type", event1.Type)
+
+			// go through all events and check if there's any '4' event
+			found := false
+			for i, e := range allEvents {
+				var ev event
+				if err := json.Unmarshal(e, &ev); err != nil {
+					slog.Error("Failed to parse event while searching for '4'", "index", i, "error", err)
+					continue
+				}
+				if ev.Type == 4 {
+					found = true
+					slog.Info("Found '4' event later in the stream", "index", i)
+					break
+				}
+			}
+			if !found {
+				slog.Warn("No '4' event found in the entire event stream")
+			}
+		}
+
+		if event2.Type != 2 {
+			slog.Warn("Second event is not '2'", "event2_type", event2.Type)
+		}
 	}
 
 	res := struct {

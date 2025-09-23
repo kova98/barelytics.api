@@ -16,7 +16,7 @@ type View struct {
 	DeviceBrowser string `json:"device_browser,omitempty"`
 	Type          string `json:"type,omitempty"`
 	Name          string `json:"name,omitempty"`
-	ClientId      string `json:"client_id,omitempty"`
+	ClientId      string `json:"clientId,omitempty"`
 }
 
 type GetStatsResponse struct {

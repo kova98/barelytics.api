@@ -3,8 +3,8 @@ package models
 import "encoding/json"
 
 type ReplayRequest struct {
-	SessionID string          `json:"session_id"`
-	ClientID  string          `json:"client_id"`
+	SessionID string          `json:"sessionId"`
+	ClientID  string          `json:"clientId"`
 	Events    json.RawMessage `json:"events"`
 	Timestamp string          `json:"timestamp"`
 }
@@ -14,6 +14,7 @@ type ReplayResponse struct {
 }
 
 type Replay struct {
-	SessionID string `json:"session_id"`
+	SessionID string `json:"sessionId"`
 	Timestamp string `json:"timestamp"`
+	ID        int    `json:"id"`
 }
