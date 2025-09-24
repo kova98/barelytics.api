@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -170,8 +171,6 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 		}
 
 		if event1.Type != 4 {
-			slog.Warn("First event is not '4'", "event1_type", event1.Type)
-
 			// go through all events and check if there's any '4' event
 			found := false
 			for i, e := range allEvents {
@@ -182,17 +181,20 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 				}
 				if ev.Type == 4 {
 					found = true
-					slog.Info("Found '4' event later in the stream", "index", i)
+					slog.Error("First event not '4'. Found '4' event later in the stream", "index", i)
 					break
 				}
 			}
 			if !found {
-				slog.Warn("No '4' event found in the entire event stream")
+				slog.Error("Event '4' not found in entire stream", "event1_type")
 			}
+
+			return InternalError(errors.New("invalid session"), "Invalid session data. First event is not '4'.")
 		}
 
 		if event2.Type != 2 {
-			slog.Warn("Second event is not '2'", "event2_type", event2.Type)
+			slog.Error("Second event is not '2'", "event2_type", event2.Type)
+			return InternalError(errors.New("invalid session"), "Invalid session data. Second event is not '2'.")
 		}
 	}
 
