@@ -49,7 +49,7 @@ type Goal struct {
 
 type Replay struct {
 	ID        int       `db:"id"`
-	SessionID string    `db:"session_id"`
-	ClientID  string    `db:"client_id"`
+	SessionID uuid.UUID `db:"session_id"`
+	ClientID  uuid.UUID `db:"client_id"`
 	Timestamp time.Time `db:"timestamp"`
 }

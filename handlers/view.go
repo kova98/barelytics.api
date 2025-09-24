@@ -1,11 +1,8 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/ip2location/ip2location-go/v9"
@@ -24,60 +21,24 @@ func NewViewHandler(repo *repos.ViewRepo, db *ip2location.DB) *ViewHandler {
 	return &ViewHandler{repo, db}
 }
 
-func (h *ViewHandler) PostView(w http.ResponseWriter, r *http.Request) Result {
-	var req models.View
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return BadRequest("Invalid request.")
-	}
-
-	slog.Info("event", "event", req)
-
-	ts, err := time.Parse(time.RFC3339, req.Timestamp)
-	if err != nil {
-		return BadRequest("Invalid timestamp format.")
-	}
-
-	userID, err := uuid.Parse(req.UserID)
-	if err != nil {
-		slog.Warn("event: invalid user ID format", "error", err, "userID", req.UserID)
-		return BadRequest("Invalid user ID format.")
-	}
-
-	ip := r.RemoteAddr
-	forwardedFor := r.Header.Get("X-Forwarded-For")
-	if forwardedFor != "" {
-		splits := strings.Split(forwardedFor, ",")
-		ip = strings.TrimSpace(splits[0])
-	}
-
-	locData, err := h.locDb.Get_all(ip)
-	if err != nil {
-		slog.Error("failed to get location data", "error", err, "ip", ip)
-	}
-
-	clientID, err := uuid.Parse(req.ClientId)
-	if err != nil {
-		slog.Warn("event: invalid client ID format", "error", err, "clientID", req.ClientId)
-		return BadRequest("Invalid client ID format.")
-	}
-
+func (h *ViewHandler) PostView(meta Metadata, event models.Event) Result {
 	view := data.View{
 		ID:            uuid.New(),
-		SessionID:     req.SessionID,
-		URL:           req.URL,
-		Referrer:      req.Referrer,
-		UserAgent:     req.UserAgent,
-		Timestamp:     ts,
-		Target:        req.Target,
-		UserID:        userID,
-		Country:       locData.Country_short,
+		Timestamp:     meta.Timestamp,
+		UserID:        meta.UserID,
+		DeviceType:    meta.DeviceType,
+		DeviceOS:      meta.DeviceOS,
+		DeviceBrowser: meta.DeviceBrowser,
+		ClientID:      meta.ClientID,
+		Country:       meta.Country,
 		City:          "", // TODO: Support cities
-		DeviceType:    req.DeviceType,
-		DeviceOS:      req.DeviceOS,
-		DeviceBrowser: req.DeviceBrowser,
-		Type:          req.Type,
-		Name:          req.Name,
-		ClientID:      clientID,
+		SessionID:     event.SessionID,
+		URL:           event.URL,
+		Referrer:      event.Referrer,
+		UserAgent:     event.UserAgent,
+		Target:        event.Target,
+		Type:          event.Type,
+		Name:          event.Name,
 	}
 
 	if _, err := h.repo.InsertView(view); err != nil {

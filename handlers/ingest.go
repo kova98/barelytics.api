@@ -1,0 +1,120 @@
+package handlers
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/ip2location/ip2location-go/v9"
+	"github.com/kova98/barelytics.api/models"
+)
+
+const MetadataContextKey = "metadata"
+
+type IngestHandler struct {
+	locDb         *ip2location.DB
+	ViewHandler   *ViewHandler
+	ReplayHandler *ReplayHandler
+}
+
+func NewIngestHandler(locDb *ip2location.DB, viewHandler *ViewHandler, replayHandler *ReplayHandler) *IngestHandler {
+	return &IngestHandler{
+		locDb:         locDb,
+		ViewHandler:   viewHandler,
+		ReplayHandler: replayHandler,
+	}
+}
+
+type Metadata struct {
+	City          string
+	Country       string
+	DeviceType    string
+	DeviceOS      string
+	DeviceBrowser string
+	ClientID      uuid.UUID
+	UserID        uuid.UUID
+	Timestamp     time.Time
+	SessionID     uuid.UUID
+}
+
+func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
+	var req models.Event
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return BadRequest("Invalid request.")
+	}
+
+	slog.Info("event", "event", req)
+
+	ts, err := time.Parse(time.RFC3339, req.Timestamp)
+	if err != nil {
+		return BadRequest("Invalid timestamp format.")
+	}
+
+	userID, err := uuid.Parse(req.UserID)
+	if err != nil {
+		slog.Warn("event: invalid user ID format", "error", err, "userID", req.UserID)
+		return BadRequest("Invalid user ID format.")
+	}
+
+	ip := r.RemoteAddr
+	forwardedFor := r.Header.Get("X-Forwarded-For")
+	if forwardedFor != "" {
+		splits := strings.Split(forwardedFor, ",")
+		ip = strings.TrimSpace(splits[0])
+	}
+
+	locData, err := h.locDb.Get_all(ip)
+	if err != nil {
+		slog.Error("failed to get location data", "error", err, "ip", ip)
+	}
+
+	clientID, err := uuid.Parse(req.ClientId)
+	if err != nil {
+		slog.Warn("event: invalid client ID format", "error", err, "clientID", req.ClientId)
+		return BadRequest("Invalid client ID format.")
+	}
+
+	deviceData, err := parseUserAgent(req.UserAgent)
+	if err != nil {
+		slog.Warn("event: failed to parse user agent", "error", err, "userAgent", req.UserAgent)
+	}
+
+	meta := Metadata{
+		City:          locData.City,
+		Country:       locData.Country_short,
+		DeviceType:    deviceData.Type,
+		DeviceOS:      deviceData.OS,
+		DeviceBrowser: deviceData.Browser,
+		ClientID:      clientID,
+		UserID:        userID,
+		Timestamp:     ts,
+	}
+
+	switch req.Type {
+	case "view":
+		return h.ViewHandler.PostView(meta, req)
+	case "custom":
+		return h.ViewHandler.PostView(meta, req)
+	case "replay":
+		return h.ReplayHandler.CreateReplay(req.Events, meta)
+	default:
+		return BadRequest("Unknown event type.")
+	}
+}
+
+type DeviceData struct {
+	Type    string
+	OS      string
+	Browser string
+}
+
+func parseUserAgent(agent string) (DeviceData, error) {
+	return DeviceData{
+		Type:    "unknown",
+		OS:      "unknown",
+		Browser: "unknown",
+	}, nil
+}

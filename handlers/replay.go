@@ -45,18 +45,12 @@ func NewReplayHandler(repo *repos.ReplayRepo) *ReplayHandler {
 	}
 }
 
-func (h *ReplayHandler) CreateReplay(w http.ResponseWriter, r *http.Request) Result {
-	var req models.ReplayRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return BadRequest("Invalid request.")
-	}
-
-	key := fmt.Sprintf("%s/%s/%s.json", req.ClientID, req.SessionID, time.Now().Format("20060102-150405"))
-
+func (h *ReplayHandler) CreateReplay(events json.RawMessage, meta Metadata) Result {
+	key := fmt.Sprintf("%s/%s/%s.json", meta.ClientID, meta.SessionID, time.Now().Format("20060102-150405"))
 	_, err := h.s3Client.PutObjectWithContext(context.Background(), &s3.PutObjectInput{
 		Bucket:      aws.String("session-replays"),
 		Key:         aws.String(key),
-		Body:        bytes.NewReader(req.Events),
+		Body:        bytes.NewReader(events),
 		ContentType: aws.String("application/json"),
 	})
 
@@ -64,15 +58,10 @@ func (h *ReplayHandler) CreateReplay(w http.ResponseWriter, r *http.Request) Res
 		return InternalError(err, "create session: s3 put object")
 	}
 
-	ts, err := time.Parse(time.RFC3339, req.Timestamp)
-	if err != nil {
-		return BadRequest("Invalid timestamp format.")
-	}
-
 	replay := data.Replay{
-		SessionID: req.SessionID,
-		ClientID:  req.ClientID,
-		Timestamp: ts,
+		SessionID: meta.SessionID,
+		ClientID:  meta.ClientID,
+		Timestamp: meta.Timestamp,
 	}
 
 	if err := h.repo.CreateReplay(replay); err != nil {
@@ -91,7 +80,7 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 	}
 
 	// Group replays by SessionID and get the earliest timestamp for each session
-	grouped := make(map[string]data.Replay)
+	grouped := make(map[uuid.UUID]data.Replay)
 	for _, r := range replays {
 		if existing, found := grouped[r.SessionID]; !found || r.Timestamp.Before(existing.Timestamp) {
 			grouped[r.SessionID] = r
@@ -101,7 +90,7 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 	res := models.ReplayResponse{Replays: []models.Replay{}}
 	for _, r := range grouped {
 		res.Replays = append(res.Replays, models.Replay{
-			SessionID: r.SessionID,
+			SessionID: r.SessionID.String(),
 			Timestamp: r.Timestamp.Format(time.RFC3339),
 			ID:        r.ID,
 		})

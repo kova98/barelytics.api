@@ -63,12 +63,16 @@ func main() {
 	auth = handlers.NewAuthHandler(keycloakClient)
 	goal := handlers.NewGoalHandler(goalRepo)
 	session := handlers.NewReplayHandler(sessionRepo)
+	ingest := handlers.NewIngestHandler(locDB, view, session)
 
 	go auth.StartTokenTicker()
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("POST /event", public(view.PostView))
+	// public
+	mux.HandleFunc("POST /i", public(ingest.Ingest))
+
+	// private
 	mux.HandleFunc("GET /event/names", private(view.GetEventNames))
 	mux.HandleFunc("GET /stats", private(view.GetStats))
 	mux.HandleFunc("GET /domains", private(view.GetDomains))
@@ -82,7 +86,6 @@ func main() {
 	mux.HandleFunc("PUT /goals/{id}", private(goal.UpdateGoal))
 	mux.HandleFunc("DELETE /goals/{id}", private(goal.DeleteGoal))
 
-	mux.HandleFunc("POST /replays", public(session.CreateReplay))
 	mux.HandleFunc("GET /replays", private(session.GetReplays))
 	mux.HandleFunc("GET /replays/{id}/data", private(session.GetReplayData))
 
@@ -108,7 +111,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-EventType, Authorization")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
