@@ -67,7 +67,6 @@ func main() {
 	go auth.StartTokenTicker()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("OPTIONS /", cors)
 
 	mux.HandleFunc("POST /event", public(view.PostView))
 	mux.HandleFunc("GET /event/names", private(view.GetEventNames))
@@ -99,37 +98,29 @@ func main() {
 	}()
 
 	slog.Info("Starting server on port 8080")
-	err = http.ListenAndServe(":8080", mux)
+	err = http.ListenAndServe(":8080", withCORS(mux))
 	if err != nil {
 		slog.Error("failed to start server", "error", err)
 	}
 }
 
-func cors(w http.ResponseWriter, r *http.Request) {
-	//origin := r.Header.Get("Origin")
-	//if origin == "" {
-	//	return
-	//}
-	//
-	//var allowed = map[string]bool{
-	//	"http://localhost:3000":     true,
-	//	"https://app.barelytics.io": true,
-	//}
-	//
-	//if !allowed[origin] {
-	//	slog.Warn("CORS request from unallowed origin", "origin", origin, "allowed", allowed)
-	//	return
-	//}
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func private(handler handlers.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cors(w, r)
-
 		keyHeader := r.Header.Get("x-api-key")
 		authHeader := r.Header.Get("Authorization")
 		result := auth.GetUser(r.Context(), keyHeader, authHeader)
@@ -147,7 +138,6 @@ func private(handler handlers.Handler) http.HandlerFunc {
 
 func public(handler handlers.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cors(w, r)
 		ts := time.Now()
 		res := handler(w, r)
 		elapsedMs := time.Since(ts).Milliseconds()
