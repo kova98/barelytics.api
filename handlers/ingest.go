@@ -12,8 +12,6 @@ import (
 	"github.com/kova98/barelytics.api/models"
 )
 
-const MetadataContextKey = "metadata"
-
 type IngestHandler struct {
 	locDb         *ip2location.DB
 	ViewHandler   *ViewHandler
@@ -46,8 +44,6 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid request.")
 	}
 
-	slog.Info("event", "event", req)
-
 	ts, err := time.Parse(time.RFC3339, req.Timestamp)
 	if err != nil {
 		return BadRequest("Invalid timestamp format.")
@@ -57,6 +53,18 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 	if err != nil {
 		slog.Warn("event: invalid user ID format", "error", err, "userID", req.UserID)
 		return BadRequest("Invalid user ID format.")
+	}
+
+	clientID, err := uuid.Parse(req.ClientId)
+	if err != nil {
+		slog.Warn("event: invalid client ID format", "error", err, "clientID", req.ClientId)
+		return BadRequest("Invalid client ID format.")
+	}
+
+	sessionID, err := uuid.Parse(req.SessionID)
+	if err != nil {
+		slog.Warn("event: invalid session ID format", "error", err, "sessionID", req.SessionID)
+		return BadRequest("Invalid session ID format.")
 	}
 
 	ip := r.RemoteAddr
@@ -69,12 +77,6 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 	locData, err := h.locDb.Get_all(ip)
 	if err != nil {
 		slog.Error("failed to get location data", "error", err, "ip", ip)
-	}
-
-	clientID, err := uuid.Parse(req.ClientId)
-	if err != nil {
-		slog.Warn("event: invalid client ID format", "error", err, "clientID", req.ClientId)
-		return BadRequest("Invalid client ID format.")
 	}
 
 	deviceData, err := parseUserAgent(req.UserAgent)
@@ -91,6 +93,7 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 		ClientID:      clientID,
 		UserID:        userID,
 		Timestamp:     ts,
+		SessionID:     sessionID,
 	}
 
 	switch req.Type {

@@ -61,8 +61,13 @@ func (h *ReplayHandler) CreateReplay(events json.RawMessage, meta Metadata) Resu
 
 	replay := data.Replay{
 		SessionID: meta.SessionID,
+		UserID:    meta.UserID,
 		ClientID:  meta.ClientID,
 		Timestamp: meta.Timestamp,
+		Country:   meta.Country,
+		Browser:   meta.DeviceBrowser,
+		OS:        meta.DeviceOS,
+		Device:    meta.DeviceType,
 	}
 
 	if err := h.repo.CreateReplay(replay); err != nil {
@@ -80,21 +85,51 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return InternalError(err, "get replays")
 	}
 
-	// Group replays by SessionID and get the earliest timestamp for each session
-	grouped := make(map[uuid.UUID]data.Replay)
+	// Group replays by SessionID and calculate duration
+	type sessionInfo struct {
+		replay    models.Replay
+		firstTime time.Time
+		lastTime  time.Time
+	}
+
+	grouped := make(map[uuid.UUID]*sessionInfo)
 	for _, r := range replays {
-		if existing, found := grouped[r.SessionID]; !found || r.Timestamp.Before(existing.Timestamp) {
-			grouped[r.SessionID] = r
+		if existing, found := grouped[r.SessionID]; !found {
+			// First replay for this session
+			grouped[r.SessionID] = &sessionInfo{
+				replay: models.Replay{
+					SessionID: r.SessionID.String(),
+					UserID:    r.UserID.String(),
+					Timestamp: r.Timestamp.Format(time.RFC3339),
+					ID:        r.ID,
+					Country:   r.Country,
+					Browser:   r.Browser,
+					OS:        r.OS,
+					Device:    r.Device,
+				},
+				firstTime: r.Timestamp,
+				lastTime:  r.Timestamp,
+			}
+		} else {
+			// Update first and last timestamps
+			if r.Timestamp.Before(existing.firstTime) {
+				existing.firstTime = r.Timestamp
+				// Update the base replay info with the earliest timestamp
+				existing.replay.Timestamp = r.Timestamp.Format(time.RFC3339)
+				existing.replay.ID = r.ID
+			}
+			if r.Timestamp.After(existing.lastTime) {
+				existing.lastTime = r.Timestamp
+			}
 		}
 	}
 
+	// Calculate durations and build response
 	res := models.ReplayResponse{Replays: []models.Replay{}}
-	for _, r := range grouped {
-		res.Replays = append(res.Replays, models.Replay{
-			SessionID: r.SessionID.String(),
-			Timestamp: r.Timestamp.Format(time.RFC3339),
-			ID:        r.ID,
-		})
+	for _, info := range grouped {
+		duration := info.lastTime.Sub(info.firstTime).Milliseconds()
+		info.replay.Duration = duration
+		res.Replays = append(res.Replays, info.replay)
 	}
 
 	return Ok(res)

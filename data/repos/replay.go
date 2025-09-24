@@ -16,10 +16,10 @@ func NewReplayRepo(db *sqlx.DB) *ReplayRepo {
 
 func (r *ReplayRepo) CreateReplay(session data.Replay) error {
 	query := `
-		INSERT INTO replays (session_id, client_id, timestamp)
-		VALUES ($1, $2, $3)`
+		INSERT INTO replays (session_id, client_id, timestamp, country, browser, os, device, user_id)
+		VALUES (:session_id, :client_id, :timestamp, :country, :browser, :os, :device, :user_id)`
 
-	_, err := r.db.Exec(query, session.SessionID, session.ClientID, session.Timestamp)
+	_, err := r.db.NamedExec(query, session)
 	return err
 }
 

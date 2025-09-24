@@ -51,5 +51,10 @@ type Replay struct {
 	ID        int       `db:"id"`
 	SessionID uuid.UUID `db:"session_id"`
 	ClientID  uuid.UUID `db:"client_id"`
+	UserID    uuid.UUID `db:"user_id"`
 	Timestamp time.Time `db:"timestamp"`
+	Country   string    `db:"country"`
+	Browser   string    `db:"browser"`
+	OS        string    `db:"os"`
+	Device    string    `db:"device"`
 }

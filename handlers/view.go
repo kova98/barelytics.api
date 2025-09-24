@@ -32,7 +32,7 @@ func (h *ViewHandler) PostView(meta Metadata, event models.Event) Result {
 		ClientID:      meta.ClientID,
 		Country:       meta.Country,
 		City:          "", // TODO: Support cities
-		SessionID:     event.SessionID,
+		SessionID:     meta.SessionID.String(),
 		URL:           event.URL,
 		Referrer:      event.Referrer,
 		UserAgent:     event.UserAgent,
