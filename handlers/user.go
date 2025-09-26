@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 )

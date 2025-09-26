@@ -2,8 +2,9 @@ package handlers
 
 import (
 	"errors"
-	"github.com/google/uuid"
 	"net/http"
+
+	"github.com/google/uuid"
 )
 
 type Handler func(http.ResponseWriter, *http.Request) Result

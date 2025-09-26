@@ -3,14 +3,15 @@ package handlers
 import (
 	"context"
 	"errors"
-	"github.com/Nerzal/gocloak/v13"
-	"github.com/google/uuid"
-	"github.com/kova98/barelytics.api/config"
-	"github.com/kova98/barelytics.api/data"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/Nerzal/gocloak/v13"
+	"github.com/google/uuid"
+	"github.com/kova98/barelytics.api/config"
+	"github.com/kova98/barelytics.api/data"
 )
 
 type AuthHandler struct {
