@@ -10,10 +10,12 @@ require (
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/joho/godotenv v1.5.1
 	github.com/lib/pq v1.10.9
+	github.com/medama-io/go-useragent v1.2.2
 	github.com/pressly/goose/v3 v3.24.3
 )
 
 require (
+	github.com/boyter/go-string v1.0.5 // indirect
 	github.com/go-resty/resty/v2 v2.7.0 // indirect
 	github.com/golang-jwt/jwt/v5 v5.2.2 // indirect
 	github.com/jmespath/go-jmespath v0.4.0 // indirect

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/ip2location/ip2location-go/v9"
 	"github.com/kova98/barelytics.api/models"
+	"github.com/medama-io/go-useragent"
 )
 
 type IngestHandler struct {
@@ -115,9 +116,12 @@ type DeviceData struct {
 }
 
 func parseUserAgent(agent string) (DeviceData, error) {
+	ua := useragent.NewParser()
+	ag := ua.Parse(agent)
+
 	return DeviceData{
-		Type:    "unknown",
-		OS:      "unknown",
-		Browser: "unknown",
+		Type:    strings.ToLower(ag.Device().String()),
+		OS:      strings.ToLower(ag.OS().String()),
+		Browser: strings.ToLower(ag.Browser().String()),
 	}, nil
 }
