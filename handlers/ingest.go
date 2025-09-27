@@ -115,7 +115,7 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 	}
 
 	switch req.Type {
-	case "view":
+	case "page_view":
 		return h.ViewHandler.PostView(meta, req)
 	case "custom":
 		return h.ViewHandler.PostView(meta, req)
