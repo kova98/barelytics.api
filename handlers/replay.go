@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,11 +48,21 @@ func NewReplayHandler(repo *repos.ReplayRepo) *ReplayHandler {
 }
 
 func (h *ReplayHandler) CreateReplay(events json.RawMessage, meta Metadata) Result {
+	// Compress events
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	if _, err := gz.Write(events); err != nil {
+		return InternalError(err, "create session: gzip write")
+	}
+	if err := gz.Close(); err != nil {
+		return InternalError(err, "create session: gzip close")
+	}
+
 	key := fmt.Sprintf("%s/%s/%s.json", meta.ClientID, meta.SessionID, time.Now().Format("20060102-150405"))
 	_, err := h.s3Client.PutObjectWithContext(context.Background(), &s3.PutObjectInput{
 		Bucket:      aws.String("session-replays"),
 		Key:         aws.String(key),
-		Body:        bytes.NewReader(events),
+		Body:        bytes.NewReader(buf.Bytes()),
 		ContentType: aws.String("application/json"),
 	})
 
@@ -181,8 +192,21 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 			return InternalError(err, "read session file")
 		}
 
+		gz, err := gzip.NewReader(bytes.NewReader(fileData))
+		if err != nil {
+			result.Body.Close()
+			return InternalError(err, "create gzip reader")
+		}
+
+		decompressedData, err := io.ReadAll(gz)
+		if err != nil {
+			gz.Close()
+			result.Body.Close()
+			return InternalError(err, "decompress session file")
+		}
+
 		var events []json.RawMessage
-		if err := json.Unmarshal(fileData, &events); err != nil {
+		if err := json.Unmarshal(decompressedData, &events); err != nil {
 			slog.Error("Failed to parse session events", "key", *obj.Key, "error", err)
 		} else {
 			allEvents = append(allEvents, events...)

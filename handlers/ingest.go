@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -40,8 +42,23 @@ type Metadata struct {
 }
 
 func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
+	// Limit compressed size to 5 MB
+	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
+	defer r.Body.Close()
+
+	var reader io.Reader = r.Body
+
+	gz, err := gzip.NewReader(r.Body)
+	if err != nil {
+		return BadRequest("Invalid gzip data.")
+	}
+	defer gz.Close()
+
+	// Limit decompressed size to 5 MB
+	reader = io.LimitReader(gz, 5<<20)
+
 	var req models.Event
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(reader).Decode(&req); err != nil {
 		return BadRequest("Invalid request.")
 	}
 
