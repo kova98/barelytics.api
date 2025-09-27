@@ -122,7 +122,7 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 	case "replay":
 		return h.ReplayHandler.CreateReplay(req.Events, meta)
 	default:
-		return BadRequest("Unknown event type.")
+		return BadRequest("Unknown event type: " + req.Type)
 	}
 }
 
