@@ -19,13 +19,14 @@ type User struct {
 
 // TODO: Rename to Event
 type View struct {
-	ID            uuid.UUID `db:"id"`
-	SessionID     string    `db:"session_id"`
-	URL           string    `db:"url"`
-	Referrer      string    `db:"referrer"`
-	UserAgent     string    `db:"user_agent"`
-	Timestamp     time.Time `db:"timestamp"`
-	Target        string    `db:"target"`
+	ID        uuid.UUID `db:"id"`
+	SessionID string    `db:"session_id"`
+	URL       string    `db:"url"`
+	Referrer  string    `db:"referrer"`
+	UserAgent string    `db:"user_agent"`
+	Timestamp time.Time `db:"timestamp"`
+	Target    string    `db:"target"`
+	// TODO: Rename to DistinctID?
 	UserID        uuid.UUID `db:"user_id"`
 	Country       string    `db:"country"`
 	City          string    `db:"city"`
@@ -38,8 +39,7 @@ type View struct {
 }
 
 type Goal struct {
-	ID uuid.UUID `db:"id"`
-	// TODO: Rename to DistinctID
+	ID        uuid.UUID      `db:"id"`
 	ClientID  uuid.UUID      `db:"client_id"`
 	Name      string         `db:"name"`
 	Events    pq.StringArray `db:"events"`

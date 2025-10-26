@@ -140,6 +140,14 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 	for _, info := range grouped {
 		duration := info.lastTime.Sub(info.firstTime).Milliseconds()
 		info.replay.Duration = duration
+
+		// Skip replays with duration less than 1 second. Unfortunately, this will include all replays that were saved
+		// in a single batch.
+		// TODO: Save duration info during replay creation to avoid this issue.
+		if duration < 1000 {
+			continue
+		}
+
 		res.Replays = append(res.Replays, info.replay)
 	}
 

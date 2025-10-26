@@ -13,5 +13,5 @@ type Replay struct {
 	Browser   string `json:"browser"`
 	OS        string `json:"os"`
 	Device    string `json:"device"`
-	Duration  int64  `json:"duration,omitempty"`
+	Duration  int64  `json:"duration"`
 }
