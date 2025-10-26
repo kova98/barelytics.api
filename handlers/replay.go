@@ -143,6 +143,11 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		res.Replays = append(res.Replays, info.replay)
 	}
 
+	// Sort replays by timestamp descending
+	sort.Slice(res.Replays, func(i, j int) bool {
+		return res.Replays[i].Timestamp > res.Replays[j].Timestamp
+	})
+
 	return Ok(res)
 }
 
