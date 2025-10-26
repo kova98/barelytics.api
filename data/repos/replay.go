@@ -29,6 +29,7 @@ func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID) ([]data.Replay, er
 		SELECT *
 		FROM replays 
 		WHERE client_id = $1 
+		AND device != 'bot'
 		ORDER BY timestamp DESC`
 
 	err := r.db.Select(&sessions, query, clientID)
