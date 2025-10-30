@@ -35,3 +35,39 @@ func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID) ([]data.Replay, er
 	err := r.db.Select(&sessions, query, clientID)
 	return sessions, err
 }
+
+func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string) ([]data.Replay, error) {
+	query := `
+		WITH last_events AS (
+			SELECT DISTINCT ON (session_id)
+				session_id,
+				name,
+				timestamp
+			FROM views
+			WHERE client_id = $1
+			ORDER BY session_id, timestamp DESC
+		)
+		SELECT
+			r.id,
+			r.session_id,
+			r.client_id,
+			r.user_id,
+			r.timestamp,
+			r.country,
+			r.browser,
+			r.os,
+			r.device
+		FROM replays r
+		JOIN last_events le ON r.session_id::text = le.session_id
+		WHERE le.name = $2
+		AND r.device != 'bot'
+		ORDER BY r.timestamp DESC`
+
+	var replays []data.Replay
+	err := r.db.Select(&replays, query, clientID, eventName)
+	if err != nil {
+		return nil, err
+	}
+
+	return replays, nil
+}

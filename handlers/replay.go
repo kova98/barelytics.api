@@ -96,6 +96,29 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return InternalError(err, "get replays")
 	}
 
+	res := h.groupReplays(replays)
+
+	return Ok(res)
+}
+
+func (h *ReplayHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
+	eventName := r.URL.Query().Get("eventName")
+	if eventName == "" {
+		return BadRequest("Missing 'eventName' query parameter.")
+	}
+
+	replays, err := h.repo.GetReplayEndedAtEvent(user.ID, eventName)
+	if err != nil {
+		return InternalError(err, "get replay ended at event")
+	}
+
+	res := h.groupReplays(replays)
+
+	return Ok(res)
+}
+
+func (h *ReplayHandler) groupReplays(replays []data.Replay) models.ReplayResponse {
 	// Group replays by SessionID and calculate duration
 	type sessionInfo struct {
 		replay    models.Replay
@@ -135,7 +158,6 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		}
 	}
 
-	// Calculate durations and build response
 	res := models.ReplayResponse{Replays: []models.Replay{}}
 	for _, info := range grouped {
 		duration := info.lastTime.Sub(info.firstTime).Milliseconds()
@@ -156,7 +178,7 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return res.Replays[i].Timestamp > res.Replays[j].Timestamp
 	})
 
-	return Ok(res)
+	return res
 }
 
 func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Result {

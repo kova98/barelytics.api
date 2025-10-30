@@ -88,6 +88,7 @@ func main() {
 
 	mux.HandleFunc("GET /replays", private(session.GetReplays))
 	mux.HandleFunc("GET /replays/{id}/data", private(session.GetReplayData))
+	mux.HandleFunc("GET /replays/ended-at-event", private(session.GetReplayEndedAtEvent))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
