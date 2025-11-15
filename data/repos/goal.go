@@ -22,8 +22,8 @@ func NewGoalRepo(db *sqlx.DB) *GoalRepo {
 
 func (r *GoalRepo) CreateGoal(goal data.Goal) error {
 	query := `
-		INSERT INTO goals (id, client_id, name, events) 
-		VALUES (:id, :client_id, :name, :events)`
+		INSERT INTO goals (id, client_id, name, domain, events)
+		VALUES (:id, :client_id, :name, :domain, :events)`
 
 	rows, err := r.db.NamedQuery(query, goal)
 	if err != nil {
@@ -34,10 +34,10 @@ func (r *GoalRepo) CreateGoal(goal data.Goal) error {
 	return nil
 }
 
-func (r *GoalRepo) GetGoalsByClientID(clientID uuid.UUID) ([]data.Goal, error) {
+func (r *GoalRepo) GetGoalsByClientID(clientID uuid.UUID, domain string) ([]data.Goal, error) {
 	var goals []data.Goal
-	query := "SELECT id, client_id, name, events, created_at, updated_at FROM goals WHERE client_id = $1 ORDER BY created_at DESC"
-	err := r.db.Select(&goals, query, clientID)
+	query := "SELECT id, client_id, name, domain, events, created_at, updated_at FROM goals WHERE client_id = $1 AND ($2 = '' OR domain = $2) ORDER BY created_at DESC"
+	err := r.db.Select(&goals, query, clientID, domain)
 	if err != nil {
 		return nil, err
 	}
@@ -47,8 +47,8 @@ func (r *GoalRepo) GetGoalsByClientID(clientID uuid.UUID) ([]data.Goal, error) {
 
 func (r *GoalRepo) UpdateGoal(goal data.Goal) error {
 	query := `
-		UPDATE goals 
-		SET name = :name, events = :events, updated_at = now()
+		UPDATE goals
+		SET name = :name, domain = :domain, events = :events, updated_at = now()
 		WHERE id = :id AND client_id = :client_id`
 
 	rows, err := r.db.NamedQuery(query, goal)
@@ -72,7 +72,7 @@ func (r *GoalRepo) DeleteGoal(goalID, clientID uuid.UUID) error {
 
 func (r *GoalRepo) GetGoalByID(goalID uuid.UUID, clientID uuid.UUID) (*data.Goal, error) {
 	var goal data.Goal
-	query := "SELECT id, client_id, name, events, created_at, updated_at FROM goals WHERE id = $1 AND client_id = $2"
+	query := "SELECT id, client_id, name, domain, events, created_at, updated_at FROM goals WHERE id = $1 AND client_id = $2"
 	err := r.db.Get(&goal, query, goalID, clientID)
 	if err != nil {
 		return nil, err

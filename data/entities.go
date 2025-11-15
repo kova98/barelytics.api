@@ -42,6 +42,7 @@ type Goal struct {
 	ID        uuid.UUID      `db:"id"`
 	ClientID  uuid.UUID      `db:"client_id"`
 	Name      string         `db:"name"`
+	Domain    string         `db:"domain"`
 	Events    pq.StringArray `db:"events"`
 	CreatedAt time.Time      `db:"created_at"`
 	UpdatedAt time.Time      `db:"updated_at"`

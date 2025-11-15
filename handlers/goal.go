@@ -31,6 +31,9 @@ func (h *GoalHandler) CreateGoal(w http.ResponseWriter, r *http.Request) Result 
 	if req.Name == "" {
 		return BadRequest("Goal name is required.")
 	}
+	if req.Domain == "" {
+		return BadRequest("Domain is required.")
+	}
 	if len(req.Events) == 0 {
 		return BadRequest("At least one event is required.")
 	}
@@ -39,6 +42,7 @@ func (h *GoalHandler) CreateGoal(w http.ResponseWriter, r *http.Request) Result 
 		ID:       uuid.New(),
 		ClientID: user.ID,
 		Name:     req.Name,
+		Domain:   req.Domain,
 		Events:   req.Events,
 	}
 
@@ -51,8 +55,9 @@ func (h *GoalHandler) CreateGoal(w http.ResponseWriter, r *http.Request) Result 
 
 func (h *GoalHandler) GetGoals(w http.ResponseWriter, r *http.Request) Result {
 	user := r.Context().Value("user").(data.User)
+	domain := r.URL.Query().Get("domain")
 
-	goals, err := h.repo.GetGoalsByClientID(user.ID)
+	goals, err := h.repo.GetGoalsByClientID(user.ID, domain)
 	if err != nil {
 		return InternalError(err, "get goals: ")
 	}
@@ -63,6 +68,7 @@ func (h *GoalHandler) GetGoals(w http.ResponseWriter, r *http.Request) Result {
 			ID:       g.ID,
 			ClientID: g.ClientID,
 			Name:     g.Name,
+			Domain:   g.Domain,
 			Events:   g.Events,
 		})
 	}
@@ -87,6 +93,9 @@ func (h *GoalHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) Result 
 	if req.Name == "" {
 		return BadRequest("Goal name is required.")
 	}
+	if req.Domain == "" {
+		return BadRequest("Domain is required.")
+	}
 	if len(req.Events) == 0 {
 		return BadRequest("At least one event is required.")
 	}
@@ -95,6 +104,7 @@ func (h *GoalHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) Result 
 		ID:       goalID,
 		ClientID: user.ID,
 		Name:     req.Name,
+		Domain:   req.Domain,
 		Events:   req.Events,
 	}
 
@@ -143,6 +153,7 @@ func (h *GoalHandler) GetGoal(w http.ResponseWriter, r *http.Request) Result {
 		ID:       goal.ID,
 		ClientID: goal.ClientID,
 		Name:     goal.Name,
+		Domain:   goal.Domain,
 		Events:   goal.Events,
 	}
 
@@ -164,7 +175,7 @@ func (h *GoalHandler) GetGoalsData(w http.ResponseWriter, r *http.Request) Resul
 		return BadRequest(err.Error())
 	}
 
-	goals, err := h.repo.GetGoalsByClientID(user.ID)
+	goals, err := h.repo.GetGoalsByClientID(user.ID, domain)
 	if err != nil {
 		return InternalError(err, "get goals: ")
 	}
@@ -172,12 +183,12 @@ func (h *GoalHandler) GetGoalsData(w http.ResponseWriter, r *http.Request) Resul
 	// TODO: Should this be optimized to use fewer queries?
 	res := models.GoalsDataResponse{Goals: make([]models.GoalSummary, 0)}
 	for _, goal := range goals {
-		current, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, domain)
+		current, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, goal.Domain)
 		if err != nil {
 			return InternalError(err, "get current goal conversion data: ")
 		}
 
-		previous, err := h.repo.GetGoalConversionData(goal.Events, user.ID, prevFrom, prevTo, domain)
+		previous, err := h.repo.GetGoalConversionData(goal.Events, user.ID, prevFrom, prevTo, goal.Domain)
 		if err != nil {
 			return InternalError(err, "get previous goal conversion data: ")
 		}
@@ -212,7 +223,6 @@ func (h *GoalHandler) GetGoalData(w http.ResponseWriter, r *http.Request) Result
 		return BadRequest("Invalid Goal ID.")
 	}
 
-	domain := r.URL.Query().Get("domain")
 	from := r.URL.Query().Get("from")
 	to := r.URL.Query().Get("to")
 	if from == "" || to == "" {
@@ -234,17 +244,17 @@ func (h *GoalHandler) GetGoalData(w http.ResponseWriter, r *http.Request) Result
 
 	lastEvent := goal.Events[len(goal.Events)-1]
 
-	previous, err := h.repo.GetGoalDailyData(lastEvent, user.ID, prevFrom, prevTo, domain)
+	previous, err := h.repo.GetGoalDailyData(lastEvent, user.ID, prevFrom, prevTo, goal.Domain)
 	if err != nil {
 		return InternalError(err, "get previous goal daily data: ")
 	}
 
-	current, err := h.repo.GetGoalDailyData(lastEvent, user.ID, from, to, domain)
+	current, err := h.repo.GetGoalDailyData(lastEvent, user.ID, from, to, goal.Domain)
 	if err != nil {
 		return InternalError(err, "get goal daily data: ")
 	}
 
-	steps, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, domain)
+	steps, err := h.repo.GetGoalConversionData(goal.Events, user.ID, from, to, goal.Domain)
 	if err != nil {
 		return InternalError(err, "get goal steps data: ")
 	}
