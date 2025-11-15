@@ -93,8 +93,9 @@ func (h *ViewHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result 
 
 func (h *ViewHandler) GetEventNames(w http.ResponseWriter, r *http.Request) Result {
 	user := r.Context().Value("user").(data.User)
+	domain := r.URL.Query().Get("domain")
 
-	names, err := h.repo.GetEventNames(user.ID)
+	names, err := h.repo.GetEventNames(user.ID, domain)
 	if err != nil {
 		return InternalError(err, "get event names")
 	}

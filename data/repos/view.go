@@ -393,17 +393,19 @@ func (r *ViewRepo) getTopCountries(start string, end string, domain string, limi
 	return countries, nil
 }
 
-func (r *ViewRepo) GetEventNames(id uuid.UUID) ([]string, error) {
+func (r *ViewRepo) GetEventNames(id uuid.UUID, domain string) ([]string, error) {
 	query := `
 		SELECT DISTINCT name
 		FROM views
 		WHERE client_id = $1
 		AND name IS NOT NULL AND name != ''
+		AND ($2 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $2)
+		AND type = 'custom'
 		ORDER BY name
 	`
 
 	var names []string
-	err := r.db.Select(&names, query, id)
+	err := r.db.Select(&names, query, id, domain)
 	if err != nil {
 		return nil, fmt.Errorf("get event names: %w", err)
 	}
