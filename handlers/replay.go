@@ -71,14 +71,14 @@ func (h *ReplayHandler) CreateReplay(events json.RawMessage, meta Metadata) Resu
 	}
 
 	replay := data.Replay{
-		SessionID: meta.SessionID,
-		UserID:    meta.UserID,
-		ClientID:  meta.ClientID,
-		Timestamp: meta.Timestamp,
-		Country:   meta.Country,
-		Browser:   meta.DeviceBrowser,
-		OS:        meta.DeviceOS,
-		Device:    meta.DeviceType,
+		SessionID:  meta.SessionID,
+		DistinctID: meta.DistinctID,
+		ClientID:   meta.ClientID,
+		Timestamp:  meta.Timestamp,
+		Country:    meta.Country,
+		Browser:    meta.DeviceBrowser,
+		OS:         meta.DeviceOS,
+		Device:     meta.DeviceType,
 	}
 
 	if err := h.repo.CreateReplay(replay); err != nil {
@@ -132,14 +132,14 @@ func (h *ReplayHandler) groupReplays(replays []data.Replay) models.ReplayRespons
 			// First replay for this session
 			grouped[r.SessionID] = &sessionInfo{
 				replay: models.Replay{
-					SessionID: r.SessionID.String(),
-					UserID:    r.UserID.String(),
-					Timestamp: r.Timestamp.Format(time.RFC3339),
-					ID:        r.ID,
-					Country:   r.Country,
-					Browser:   r.Browser,
-					OS:        r.OS,
-					Device:    r.Device,
+					SessionID:  r.SessionID.String(),
+					DistinctID: r.DistinctID.String(),
+					Timestamp:  r.Timestamp.Format(time.RFC3339),
+					ID:         r.ID,
+					Country:    r.Country,
+					Browser:    r.Browser,
+					OS:         r.OS,
+					Device:     r.Device,
 				},
 				firstTime: r.Timestamp,
 				lastTime:  r.Timestamp,

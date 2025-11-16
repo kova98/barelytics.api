@@ -1,5 +1,26 @@
 
+\restrict ke6d1m0tVDoizeL5z7xDtaqRYg17xqVdXay33mPbfdOffgklCHfPtnakOl9DjGg
+
 SELECT pg_catalog.set_config('search_path', '', false);
+
+CREATE TABLE public.events (
+    id uuid NOT NULL,
+    session_id text NOT NULL,
+    url text NOT NULL,
+    referrer text,
+    user_agent text,
+    "timestamp" timestamp with time zone DEFAULT now() NOT NULL,
+    target text,
+    distinct_id uuid,
+    city text,
+    country text,
+    device_os text,
+    device_type text,
+    device_browser text,
+    type text DEFAULT 'page_view'::text,
+    name text,
+    client_id uuid
+);
 
 CREATE TABLE public.goals (
     id uuid NOT NULL,
@@ -7,7 +28,8 @@ CREATE TABLE public.goals (
     name text NOT NULL,
     events text[] NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    domain text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE public.goose_db_version (
@@ -35,7 +57,7 @@ CREATE TABLE public.replays (
     browser text DEFAULT ''::text NOT NULL,
     os text DEFAULT ''::text NOT NULL,
     device text DEFAULT ''::text NOT NULL,
-    user_id uuid
+    distinct_id uuid
 );
 
 CREATE SEQUENCE public.replays_id_seq
@@ -57,25 +79,6 @@ CREATE TABLE public.users (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE public.views (
-    id uuid NOT NULL,
-    session_id text NOT NULL,
-    url text NOT NULL,
-    referrer text,
-    user_agent text,
-    "timestamp" timestamp with time zone DEFAULT now() NOT NULL,
-    target text,
-    user_id uuid,
-    city text,
-    country text,
-    device_os text,
-    device_type text,
-    device_browser text,
-    type text DEFAULT 'page_view'::text,
-    name text,
-    client_id uuid
-);
-
 ALTER TABLE ONLY public.replays ALTER COLUMN id SET DEFAULT nextval('public.replays_id_seq'::regclass);
 
 ALTER TABLE ONLY public.goals
@@ -93,6 +96,8 @@ ALTER TABLE ONLY public.users
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.views
+ALTER TABLE ONLY public.events
     ADD CONSTRAINT views_pkey PRIMARY KEY (id);
+
+\unrestrict ke6d1m0tVDoizeL5z7xDtaqRYg17xqVdXay33mPbfdOffgklCHfPtnakOl9DjGg
 

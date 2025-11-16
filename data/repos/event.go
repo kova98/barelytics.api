@@ -20,9 +20,9 @@ func NewEventRepo(db *sqlx.DB) *EventRepo {
 
 func (r *EventRepo) InsertEvent(user data.Event) (uuid.UUID, error) {
 	query := `
-		INSERT INTO events (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city, 
+		INSERT INTO events (id, session_id, url, referrer, user_agent, timestamp, target, distinct_id, country, city, 
 		                   device_os, device_type, device_browser, type, name, client_id)
-		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :user_id, :country, :city, 
+		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :distinct_id, :country, :city, 
 		        :device_os, :device_type, :device_browser, :type, :name, :client_id)
 		RETURNING id`
 
@@ -95,7 +95,7 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 		SELECT 
 		    DATE(timestamp) as date,
 			COUNT(*) AS page_views,
-			COUNT(DISTINCT user_id) AS visitors
+			COUNT(DISTINCT distinct_id) AS visitors
 		FROM events
 		WHERE timestamp BETWEEN $1 AND $2
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
@@ -289,7 +289,7 @@ func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, l
 	query := `
 	  SELECT
 		  COALESCE(device_type, 'unknown') as type,
-		  COUNT(DISTINCT user_id) as visitors
+		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
@@ -316,7 +316,7 @@ func (r *EventRepo) getTopOperatingSystems(start string, end string, domain stri
 	query := `
 	  SELECT
 		  COALESCE(device_os, 'unknown') as os,
-		  COUNT(DISTINCT user_id) as visitors
+		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
@@ -343,7 +343,7 @@ func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limi
 	query := `
 	  SELECT
 		  COALESCE(device_browser, 'unknown') as browser,
-		  COUNT(DISTINCT user_id) as visitors
+		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
@@ -370,7 +370,7 @@ func (r *EventRepo) getTopCountries(start string, end string, domain string, lim
 	query := `
 	  SELECT
 		  COALESCE(country, 'unknown') as country,
-		  COUNT(DISTINCT user_id) as visitors
+		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)

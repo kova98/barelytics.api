@@ -18,15 +18,14 @@ type User struct {
 }
 
 type Event struct {
-	ID        uuid.UUID `db:"id"`
-	SessionID string    `db:"session_id"`
-	URL       string    `db:"url"`
-	Referrer  string    `db:"referrer"`
-	UserAgent string    `db:"user_agent"`
-	Timestamp time.Time `db:"timestamp"`
-	Target    string    `db:"target"`
-	// TODO: Rename to DistinctID?
-	UserID        uuid.UUID `db:"user_id"`
+	ID            uuid.UUID `db:"id"`
+	SessionID     string    `db:"session_id"`
+	URL           string    `db:"url"`
+	Referrer      string    `db:"referrer"`
+	UserAgent     string    `db:"user_agent"`
+	Timestamp     time.Time `db:"timestamp"`
+	Target        string    `db:"target"`
+	DistinctID    uuid.UUID `db:"distinct_id"`
 	Country       string    `db:"country"`
 	City          string    `db:"city"`
 	DeviceType    string    `db:"device_type"`
@@ -48,13 +47,13 @@ type Goal struct {
 }
 
 type Replay struct {
-	ID        int       `db:"id"`
-	SessionID uuid.UUID `db:"session_id"`
-	ClientID  uuid.UUID `db:"client_id"`
-	UserID    uuid.UUID `db:"user_id"`
-	Timestamp time.Time `db:"timestamp"`
-	Country   string    `db:"country"`
-	Browser   string    `db:"browser"`
-	OS        string    `db:"os"`
-	Device    string    `db:"device"`
+	ID         int       `db:"id"`
+	SessionID  uuid.UUID `db:"session_id"`
+	ClientID   uuid.UUID `db:"client_id"`
+	DistinctID uuid.UUID `db:"distinct_id"`
+	Timestamp  time.Time `db:"timestamp"`
+	Country    string    `db:"country"`
+	Browser    string    `db:"browser"`
+	OS         string    `db:"os"`
+	Device     string    `db:"device"`
 }

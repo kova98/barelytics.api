@@ -36,7 +36,7 @@ type Metadata struct {
 	DeviceOS      string
 	DeviceBrowser string
 	ClientID      uuid.UUID
-	UserID        uuid.UUID
+	DistinctID    uuid.UUID
 	Timestamp     time.Time
 	SessionID     uuid.UUID
 }
@@ -67,9 +67,9 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest("Invalid timestamp format.")
 	}
 
-	userID, err := uuid.Parse(req.UserID)
+	distinctID, err := uuid.Parse(req.DistinctID)
 	if err != nil {
-		slog.Warn("event: invalid user ID format", "error", err, "userID", req.UserID)
+		slog.Warn("event: invalid user ID format", "error", err, "distinctID", req.DistinctID)
 		return BadRequest("Invalid user ID format.")
 	}
 
@@ -109,7 +109,7 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 		DeviceOS:      deviceData.OS,
 		DeviceBrowser: deviceData.Browser,
 		ClientID:      clientID,
-		UserID:        userID,
+		DistinctID:    distinctID,
 		Timestamp:     ts,
 		SessionID:     sessionID,
 	}

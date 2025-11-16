@@ -25,7 +25,7 @@ func (h *EventHandler) PostEvent(meta Metadata, event models.Event) Result {
 	e := data.Event{
 		ID:            uuid.New(),
 		Timestamp:     meta.Timestamp,
-		UserID:        meta.UserID,
+		DistinctID:    meta.DistinctID,
 		DeviceType:    meta.DeviceType,
 		DeviceOS:      meta.DeviceOS,
 		DeviceBrowser: meta.DeviceBrowser,

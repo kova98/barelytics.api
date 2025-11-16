@@ -16,8 +16,8 @@ func NewReplayRepo(db *sqlx.DB) *ReplayRepo {
 
 func (r *ReplayRepo) CreateReplay(session data.Replay) error {
 	query := `
-		INSERT INTO replays (session_id, client_id, timestamp, country, browser, os, device, user_id)
-		VALUES (:session_id, :client_id, :timestamp, :country, :browser, :os, :device, :user_id)`
+		INSERT INTO replays (session_id, client_id, timestamp, country, browser, os, device, distinct_id)
+		VALUES (:session_id, :client_id, :timestamp, :country, :browser, :os, :device, :distinct_id)`
 
 	_, err := r.db.NamedExec(query, session)
 	return err
@@ -51,7 +51,7 @@ func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string)
 			r.id,
 			r.session_id,
 			r.client_id,
-			r.user_id,
+			r.distinct_id,
 			r.timestamp,
 			r.country,
 			r.browser,
