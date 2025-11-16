@@ -6,15 +6,14 @@ import (
 	"github.com/kova98/barelytics.api/data/models"
 )
 
-// TODO: switch to camelCase
 type Event struct {
 	URL       string          `json:"url"`
 	Referrer  string          `json:"referrer"`
-	UserAgent string          `json:"user_agent"`
+	UserAgent string          `json:"userAgent"`
 	Target    string          `json:"target"`
-	SessionID string          `json:"session_id"`
+	SessionID string          `json:"sessionId"`
 	Timestamp string          `json:"timestamp"`
-	UserID    string          `json:"user_id"`
+	UserID    string          `json:"userId"`
 	Type      string          `json:"type"`
 	Name      string          `json:"name"`
 	ClientId  string          `json:"clientId"`
