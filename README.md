@@ -38,4 +38,14 @@ docker compose up -d minio
 make init-minio
 ```
 
+### Switching Environments
+
+For switching between different environments, you need to:
+
+1. update the .env file in this project
+2. update the Makefile DB_URl variable to run migrations
+3. update the .env in the web-app project
+
+If you get the "invalid token" error, there's a mismatch between the backend and frontend keycloak env. 
+Make sure they are both pointing to the same environment.
 
