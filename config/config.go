@@ -20,6 +20,7 @@ type AppConfig struct {
 	StorageURL           string
 	StorageID            string
 	StorageSecret        string
+	LogLevel             slog.Level
 }
 
 var Config AppConfig
@@ -37,7 +38,21 @@ func LoadConfig() {
 	cfg.StorageID = loadRequired("STORAGE_ID")
 	cfg.StorageSecret = loadRequired("STORAGE_SECRET")
 
+	lvlString := loadOptional("LOG_LEVEL", "INFO")
+	var err error
+	cfg.LogLevel, err = parseLogLevel(lvlString)
+	if err != nil {
+		slog.Error("Invalid LOG_LEVEL", "error", err)
+		cfg.LogLevel = slog.LevelInfo
+	}
+
 	Config = cfg
+}
+
+func parseLogLevel(s string) (slog.Level, error) {
+	var level slog.Level
+	var err = level.UnmarshalText([]byte(s))
+	return level, err
 }
 
 func loadRequired(key string) string {
@@ -45,6 +60,14 @@ func loadRequired(key string) string {
 	if value == "" {
 		slog.Error("Required env var not set", "key", key)
 		os.Exit(1)
+	}
+	return value
+}
+
+func loadOptional(key, defaultValue string) string {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
 	}
 	return value
 }

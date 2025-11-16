@@ -31,10 +31,11 @@ var (
 var embedMigrations embed.FS
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	slog.SetDefault(logger)
-
 	config.LoadConfig()
+
+	opts := slog.HandlerOptions{Level: config.Config.LogLevel}
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &opts))
+	slog.SetDefault(logger)
 
 	db, err := sqlx.Connect("postgres", config.Config.PostgresURL)
 	if err != nil {
