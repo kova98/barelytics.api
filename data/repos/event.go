@@ -10,17 +10,17 @@ import (
 	datamodels "github.com/kova98/barelytics.api/data/models"
 )
 
-type ViewRepo struct {
+type EventRepo struct {
 	db *sqlx.DB
 }
 
-func NewViewRepo(db *sqlx.DB) *ViewRepo {
-	return &ViewRepo{db}
+func NewEventRepo(db *sqlx.DB) *EventRepo {
+	return &EventRepo{db}
 }
 
-func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
+func (r *EventRepo) InsertEvent(user data.Event) (uuid.UUID, error) {
 	query := `
-		INSERT INTO views (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city, 
+		INSERT INTO events (id, session_id, url, referrer, user_agent, timestamp, target, user_id, country, city, 
 		                   device_os, device_type, device_browser, type, name, client_id)
 		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :user_id, :country, :city, 
 		        :device_os, :device_type, :device_browser, :type, :name, :client_id)
@@ -43,14 +43,14 @@ func (r *ViewRepo) InsertView(user data.View) (uuid.UUID, error) {
 	return id, nil
 }
 
-func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error) {
+func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error) {
 	bounceQuery := `
 	  WITH daily_session_stats AS (
 		SELECT
 		  DATE(timestamp) as date,
 		  session_id,
 		  COUNT(*) as page_views
-		FROM views
+		FROM events
 		WHERE timestamp BETWEEN $1 AND $2
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 		AND type = 'page_view'
@@ -96,7 +96,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 		    DATE(timestamp) as date,
 			COUNT(*) AS page_views,
 			COUNT(DISTINCT user_id) AS visitors
-		FROM views
+		FROM events
 		WHERE timestamp BETWEEN $1 AND $2
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 		AND type = 'page_view'
@@ -119,7 +119,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 			  DATE(timestamp) as date,
 			  session_id,
 			  EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp))) as duration_seconds
-			FROM views
+			FROM events
 			WHERE timestamp BETWEEN $1 AND $2
 			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 			AND type = 'page_view'
@@ -196,7 +196,7 @@ func (r *ViewRepo) GetStats(start, end, domain string) (datamodels.Stats, error)
 	return stats, nil
 }
 
-func (r *ViewRepo) getTopPaths(start, end, domain string, limit int) ([]datamodels.StatsPath, error) {
+func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamodels.StatsPath, error) {
 	query := `
   WITH path_sessions AS (
       SELECT
@@ -207,7 +207,7 @@ func (r *ViewRepo) getTopPaths(start, end, domain string, limit int) ([]datamode
           END as path,
           session_id,
           COUNT(*) as page_views
-      FROM views
+      FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -239,7 +239,7 @@ func (r *ViewRepo) getTopPaths(start, end, domain string, limit int) ([]datamode
 	return paths, nil
 }
 
-func (r *ViewRepo) getTopSources(start, end, domain string, limit int) ([]datamodels.StatsSource, error) {
+func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datamodels.StatsSource, error) {
 	query := `
 	  SELECT
 		  CASE
@@ -247,7 +247,7 @@ func (r *ViewRepo) getTopSources(start, end, domain string, limit int) ([]datamo
 			  ELSE split_part(split_part(referrer, '://', 2), '/', 1)
 		  END as source,
 		  COUNT(*) as views
-	  FROM views
+	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -268,10 +268,10 @@ func (r *ViewRepo) getTopSources(start, end, domain string, limit int) ([]datamo
 	return sources, nil
 }
 
-func (r *ViewRepo) GetDomains() ([]string, error) {
+func (r *EventRepo) GetDomains() ([]string, error) {
 	query := `
 		SELECT DISTINCT split_part(split_part(url, '://', 2), '/', 1) as domain
-		FROM views
+		FROM events
 		WHERE url IS NOT NULL AND url <> ''
 		ORDER BY domain
 	`
@@ -285,12 +285,12 @@ func (r *ViewRepo) GetDomains() ([]string, error) {
 	return domains, nil
 }
 
-func (r *ViewRepo) getTopDeviceTypes(start string, end string, domain string, limit int) ([]datamodels.StatsDeviceType, error) {
+func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, limit int) ([]datamodels.StatsDeviceType, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_type, 'unknown') as type,
 		  COUNT(DISTINCT user_id) as visitors
-	  FROM views
+	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -312,12 +312,12 @@ func (r *ViewRepo) getTopDeviceTypes(start string, end string, domain string, li
 	return deviceTypes, nil
 }
 
-func (r *ViewRepo) getTopOperatingSystems(start string, end string, domain string, limit int) ([]datamodels.StatsOperatingSystem, error) {
+func (r *EventRepo) getTopOperatingSystems(start string, end string, domain string, limit int) ([]datamodels.StatsOperatingSystem, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_os, 'unknown') as os,
 		  COUNT(DISTINCT user_id) as visitors
-	  FROM views
+	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -339,12 +339,12 @@ func (r *ViewRepo) getTopOperatingSystems(start string, end string, domain strin
 	return operatingSystems, nil
 }
 
-func (r *ViewRepo) getTopBrowsers(start string, end string, domain string, limit int) ([]datamodels.StatsBrowser, error) {
+func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limit int) ([]datamodels.StatsBrowser, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_browser, 'unknown') as browser,
 		  COUNT(DISTINCT user_id) as visitors
-	  FROM views
+	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -366,12 +366,12 @@ func (r *ViewRepo) getTopBrowsers(start string, end string, domain string, limit
 	return browsers, nil
 }
 
-func (r *ViewRepo) getTopCountries(start string, end string, domain string, limit int) ([]datamodels.StatsCountry, error) {
+func (r *EventRepo) getTopCountries(start string, end string, domain string, limit int) ([]datamodels.StatsCountry, error) {
 	query := `
 	  SELECT
 		  COALESCE(country, 'unknown') as country,
 		  COUNT(DISTINCT user_id) as visitors
-	  FROM views
+	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
 	  AND type = 'page_view'
@@ -393,10 +393,10 @@ func (r *ViewRepo) getTopCountries(start string, end string, domain string, limi
 	return countries, nil
 }
 
-func (r *ViewRepo) GetEventNames(id uuid.UUID, domain string) ([]string, error) {
+func (r *EventRepo) GetEventNames(id uuid.UUID, domain string) ([]string, error) {
 	query := `
 		SELECT DISTINCT name
-		FROM views
+		FROM events
 		WHERE client_id = $1
 		AND name IS NOT NULL AND name != ''
 		AND ($2 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $2)

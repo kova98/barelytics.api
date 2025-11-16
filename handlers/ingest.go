@@ -17,14 +17,14 @@ import (
 
 type IngestHandler struct {
 	locDb         *ip2location.DB
-	ViewHandler   *ViewHandler
+	EventHandler  *EventHandler
 	ReplayHandler *ReplayHandler
 }
 
-func NewIngestHandler(locDb *ip2location.DB, viewHandler *ViewHandler, replayHandler *ReplayHandler) *IngestHandler {
+func NewIngestHandler(locDb *ip2location.DB, eventHandler *EventHandler, replayHandler *ReplayHandler) *IngestHandler {
 	return &IngestHandler{
 		locDb:         locDb,
-		ViewHandler:   viewHandler,
+		EventHandler:  eventHandler,
 		ReplayHandler: replayHandler,
 	}
 }
@@ -116,9 +116,9 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 
 	switch req.Type {
 	case "page_view":
-		return h.ViewHandler.PostView(meta, req)
+		return h.EventHandler.PostEvent(meta, req)
 	case "custom":
-		return h.ViewHandler.PostView(meta, req)
+		return h.EventHandler.PostEvent(meta, req)
 	case "replay":
 		return h.ReplayHandler.CreateReplay(req.Events, meta)
 	default:

@@ -12,17 +12,17 @@ import (
 	"github.com/kova98/barelytics.api/util"
 )
 
-type ViewHandler struct {
-	repo  *repos.ViewRepo
+type EventHandler struct {
+	repo  *repos.EventRepo
 	locDb *ip2location.DB
 }
 
-func NewViewHandler(repo *repos.ViewRepo, db *ip2location.DB) *ViewHandler {
-	return &ViewHandler{repo, db}
+func NewEventHandler(repo *repos.EventRepo, db *ip2location.DB) *EventHandler {
+	return &EventHandler{repo, db}
 }
 
-func (h *ViewHandler) PostView(meta Metadata, event models.Event) Result {
-	view := data.View{
+func (h *EventHandler) PostEvent(meta Metadata, event models.Event) Result {
+	e := data.Event{
 		ID:            uuid.New(),
 		Timestamp:     meta.Timestamp,
 		UserID:        meta.UserID,
@@ -41,7 +41,7 @@ func (h *ViewHandler) PostView(meta Metadata, event models.Event) Result {
 		Name:          event.Name,
 	}
 
-	if _, err := h.repo.InsertView(view); err != nil {
+	if _, err := h.repo.InsertEvent(e); err != nil {
 		slog.Error("failed to insert view", "error", err)
 		return InternalError(err, "post view")
 	}
@@ -49,7 +49,7 @@ func (h *ViewHandler) PostView(meta Metadata, event models.Event) Result {
 	return Ok(nil)
 }
 
-func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
+func (h *EventHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 	from := r.URL.Query().Get("from")
 	to := r.URL.Query().Get("to")
 	if from == "" || to == "" {
@@ -81,7 +81,7 @@ func (h *ViewHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 	return Ok(stats)
 }
 
-func (h *ViewHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result {
+func (h *EventHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result {
 	domains, err := h.repo.GetDomains()
 	if err != nil {
 		slog.Error("failed to get view domains", "error", err)
@@ -91,7 +91,7 @@ func (h *ViewHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result 
 	return Ok(map[string][]string{"domains": domains})
 }
 
-func (h *ViewHandler) GetEventNames(w http.ResponseWriter, r *http.Request) Result {
+func (h *EventHandler) GetEventNames(w http.ResponseWriter, r *http.Request) Result {
 	user := r.Context().Value("user").(data.User)
 	domain := r.URL.Query().Get("domain")
 

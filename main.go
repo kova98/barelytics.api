@@ -54,16 +54,16 @@ func main() {
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
 
 	usersRepo := repos.NewUserRepo(db)
-	viewRepo := repos.NewViewRepo(db)
+	eventRepo := repos.NewEventRepo(db)
 	goalRepo := repos.NewGoalRepo(db)
 	sessionRepo := repos.NewReplayRepo(db)
 
 	users := handlers.NewUserHandler(usersRepo)
-	view := handlers.NewViewHandler(viewRepo, locDB)
+	event := handlers.NewEventHandler(eventRepo, locDB)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	goal := handlers.NewGoalHandler(goalRepo)
 	session := handlers.NewReplayHandler(sessionRepo)
-	ingest := handlers.NewIngestHandler(locDB, view, session)
+	ingest := handlers.NewIngestHandler(locDB, event, session)
 
 	go auth.StartTokenTicker()
 
@@ -73,9 +73,9 @@ func main() {
 	mux.HandleFunc("POST /i", public(ingest.Ingest))
 
 	// private
-	mux.HandleFunc("GET /event/names", private(view.GetEventNames))
-	mux.HandleFunc("GET /stats", private(view.GetStats))
-	mux.HandleFunc("GET /domains", private(view.GetDomains))
+	mux.HandleFunc("GET /event/names", private(event.GetEventNames))
+	mux.HandleFunc("GET /stats", private(event.GetStats))
+	mux.HandleFunc("GET /domains", private(event.GetDomains))
 	mux.HandleFunc("POST /users/init", private(users.InitializeUser))
 
 	mux.HandleFunc("POST /goals", private(goal.CreateGoal))

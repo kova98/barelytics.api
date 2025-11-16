@@ -85,7 +85,7 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 	var totalVisitors int
 	totalQuery := `
 		SELECT COUNT(DISTINCT user_id) 
-		FROM views 
+		FROM events 
 		WHERE timestamp BETWEEN $1 AND $2 
 		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
 		AND type = 'custom' 
@@ -107,7 +107,7 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 	var eventCounts []EventCount
 	eventQuery := `
 		SELECT name as event_name, COUNT(DISTINCT user_id) as count 
-		FROM views 
+		FROM events 
 		WHERE name = ANY($5) 
 		AND type = 'custom' 
 		AND timestamp BETWEEN $1 AND $2 
@@ -160,7 +160,7 @@ func (r *GoalRepo) GetGoalDailyData(lastEvent string, clientID uuid.UUID, startD
 			SELECT 
 				DATE(timestamp) as date,
 				COUNT(DISTINCT user_id) as total_visitors
-			FROM views 
+			FROM events 
 			WHERE timestamp BETWEEN $1 AND $2 
 			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
 			AND type = 'page_view' 
@@ -171,7 +171,7 @@ func (r *GoalRepo) GetGoalDailyData(lastEvent string, clientID uuid.UUID, startD
 			SELECT 
 				DATE(timestamp) as date,
 				COUNT(DISTINCT user_id) as converted_visitors
-			FROM views 
+			FROM events 
 			WHERE name = $5 
 			AND type = 'custom' 
 			AND timestamp BETWEEN $1 AND $2 

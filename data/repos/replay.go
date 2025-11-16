@@ -43,7 +43,7 @@ func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string)
 				session_id,
 				name,
 				timestamp
-			FROM views
+			FROM events
 			WHERE client_id = $1
 			ORDER BY session_id, timestamp DESC
 		)
