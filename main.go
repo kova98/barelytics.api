@@ -42,6 +42,11 @@ func main() {
 		slog.Error("failed to connect to db", "error", err)
 		os.Exit(1)
 	}
+
+	db.SetMaxOpenConns(90)                 // Max 90 connections (under Postgres limit of 100)
+	db.SetMaxIdleConns(25)                 // Keep 25 idle connections ready
+	db.SetConnMaxLifetime(5 * time.Minute) // Recycle connections every 5 minutes
+	db.SetConnMaxIdleTime(1 * time.Minute) // Close idle connections after 1 minute
 	if err := data.RunMigrations(db.DB, embedMigrations); err != nil {
 		slog.Error("failed to run migrations", "error", err)
 		os.Exit(1)
