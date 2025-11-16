@@ -63,7 +63,7 @@ jobs:
             sleep 10  # Allow some time for services to initialize
             if ! docker compose ps | grep -q 'Up'; then
                 echo "Api failed to start"
-                docker logs barelytics.api
+                docker logs --tail 50 barelytics.api
                 exit 1
             else    
                 echo "Api is up and running"
