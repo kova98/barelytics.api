@@ -1,5 +1,5 @@
 
-\restrict ke6d1m0tVDoizeL5z7xDtaqRYg17xqVdXay33mPbfdOffgklCHfPtnakOl9DjGg
+\restrict 4R0ueaz0G9RRNxrl6JHtz7pnjBRqOy4mSyCoevi8fNSspTshlp53aLvbKdpx0Fg
 
 SELECT pg_catalog.set_config('search_path', '', false);
 
@@ -19,7 +19,8 @@ CREATE TABLE public.events (
     device_browser text,
     type text DEFAULT 'page_view'::text,
     name text,
-    client_id uuid
+    client_id uuid,
+    domain text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE public.goals (
@@ -99,5 +100,5 @@ ALTER TABLE ONLY public.users
 ALTER TABLE ONLY public.events
     ADD CONSTRAINT views_pkey PRIMARY KEY (id);
 
-\unrestrict ke6d1m0tVDoizeL5z7xDtaqRYg17xqVdXay33mPbfdOffgklCHfPtnakOl9DjGg
+\unrestrict 4R0ueaz0G9RRNxrl6JHtz7pnjBRqOy4mSyCoevi8fNSspTshlp53aLvbKdpx0Fg
 

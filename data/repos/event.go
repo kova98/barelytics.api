@@ -20,9 +20,9 @@ func NewEventRepo(db *sqlx.DB) *EventRepo {
 
 func (r *EventRepo) InsertEvent(user data.Event) (uuid.UUID, error) {
 	query := `
-		INSERT INTO events (id, session_id, url, referrer, user_agent, timestamp, target, distinct_id, country, city, 
+		INSERT INTO events (id, session_id, url, domain, referrer, user_agent, timestamp, target, distinct_id, country, city,
 		                   device_os, device_type, device_browser, type, name, client_id)
-		VALUES (:id, :session_id, :url, :referrer, :user_agent, :timestamp, :target, :distinct_id, :country, :city, 
+		VALUES (:id, :session_id, :url, :domain, :referrer, :user_agent, :timestamp, :target, :distinct_id, :country, :city,
 		        :device_os, :device_type, :device_browser, :type, :name, :client_id)
 		RETURNING id`
 
@@ -52,7 +52,7 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 		  COUNT(*) as page_views
 		FROM events
 		WHERE timestamp BETWEEN $1 AND $2
-		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+		AND ($3 = '' OR domain = $3)
 		AND type = 'page_view'
 		GROUP BY DATE(timestamp), session_id
 	  ),
@@ -98,7 +98,7 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 			COUNT(DISTINCT distinct_id) AS visitors
 		FROM events
 		WHERE timestamp BETWEEN $1 AND $2
-		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+		AND ($3 = '' OR domain = $3)
 		AND type = 'page_view'
 		GROUP BY date
 		ORDER BY date
@@ -121,7 +121,7 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 			  EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp))) as duration_seconds
 			FROM events
 			WHERE timestamp BETWEEN $1 AND $2
-			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+			AND ($3 = '' OR domain = $3)
 			AND type = 'page_view'
 			GROUP BY date, session_id
 	    )
@@ -209,7 +209,7 @@ func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamod
           COUNT(*) as page_views
       FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
       GROUP BY path, session_id
   )
@@ -249,7 +249,7 @@ func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datam
 		  COUNT(*) as views
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
 	  GROUP BY source
 	  ORDER BY views DESC
@@ -270,9 +270,9 @@ func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datam
 
 func (r *EventRepo) GetDomains() ([]string, error) {
 	query := `
-		SELECT DISTINCT split_part(split_part(url, '://', 2), '/', 1) as domain
+		SELECT DISTINCT domain
 		FROM events
-		WHERE url IS NOT NULL AND url <> ''
+		WHERE domain IS NOT NULL AND domain <> ''
 		ORDER BY domain
 	`
 
@@ -292,7 +292,7 @@ func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, l
 		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
 	  GROUP BY device_type
 	  ORDER BY visitors DESC
@@ -319,7 +319,7 @@ func (r *EventRepo) getTopOperatingSystems(start string, end string, domain stri
 		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
 	  GROUP BY device_os
 	  ORDER BY visitors DESC
@@ -346,7 +346,7 @@ func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limi
 		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
 	  GROUP BY device_browser
 	  ORDER BY visitors DESC
@@ -373,7 +373,7 @@ func (r *EventRepo) getTopCountries(start string, end string, domain string, lim
 		  COUNT(DISTINCT distinct_id) as visitors
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
-	  AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3)
+	  AND ($3 = '' OR domain = $3)
 	  AND type = 'page_view'
 	  GROUP BY country
 	  ORDER BY visitors DESC
@@ -399,7 +399,7 @@ func (r *EventRepo) GetEventNames(id uuid.UUID, domain string) ([]string, error)
 		FROM events
 		WHERE client_id = $1
 		AND name IS NOT NULL AND name != ''
-		AND ($2 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $2)
+		AND ($2 = '' OR domain = $2)
 		AND type = 'custom'
 		ORDER BY name
 	`

@@ -3,6 +3,7 @@ package handlers
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/ip2location/ip2location-go/v9"
@@ -34,6 +35,7 @@ func (h *EventHandler) PostEvent(meta Metadata, event models.Event) Result {
 		City:          "", // TODO: Support cities
 		SessionID:     meta.SessionID.String(),
 		URL:           event.URL,
+		Domain:        extractDomain(event.URL),
 		Referrer:      event.Referrer,
 		UserAgent:     event.UserAgent,
 		Target:        event.Target,
@@ -47,6 +49,26 @@ func (h *EventHandler) PostEvent(meta Metadata, event models.Event) Result {
 	}
 
 	return Ok(nil)
+}
+
+// extractDomain extracts the domain from a URL
+// Example: "https://example.com/path" -> "example.com"
+func extractDomain(url string) string {
+	if url == "" {
+		return ""
+	}
+
+	// Remove protocol (http:// or https://)
+	parts := strings.Split(url, "://")
+	if len(parts) < 2 {
+		return ""
+	}
+
+	// Get the part after protocol and split by /
+	domainAndPath := parts[1]
+	domainParts := strings.Split(domainAndPath, "/")
+
+	return domainParts[0]
 }
 
 func (h *EventHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {

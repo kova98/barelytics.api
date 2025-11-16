@@ -87,7 +87,7 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 		SELECT COUNT(DISTINCT distinct_id) 
 		FROM events 
 		WHERE timestamp BETWEEN $1 AND $2 
-		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+		AND ($3 = '' OR domain = $3) 
 		AND type = 'custom' 
 		AND client_id = $4`
 
@@ -111,7 +111,7 @@ func (r *GoalRepo) GetGoalConversionData(events []string, clientID uuid.UUID, st
 		WHERE name = ANY($5) 
 		AND type = 'custom' 
 		AND timestamp BETWEEN $1 AND $2 
-		AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+		AND ($3 = '' OR domain = $3) 
 		AND client_id = $4 
 		GROUP BY name`
 
@@ -162,7 +162,7 @@ func (r *GoalRepo) GetGoalDailyData(lastEvent string, clientID uuid.UUID, startD
 				COUNT(DISTINCT distinct_id) as total_visitors
 			FROM events 
 			WHERE timestamp BETWEEN $1 AND $2 
-			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+			AND ($3 = '' OR domain = $3) 
 			AND type = 'page_view' 
 			AND client_id = $4
 			GROUP BY DATE(timestamp)
@@ -175,7 +175,7 @@ func (r *GoalRepo) GetGoalDailyData(lastEvent string, clientID uuid.UUID, startD
 			WHERE name = $5 
 			AND type = 'custom' 
 			AND timestamp BETWEEN $1 AND $2 
-			AND ($3 = '' OR split_part(split_part(url, '://', 2), '/', 1) = $3) 
+			AND ($3 = '' OR domain = $3) 
 			AND client_id = $4 
 			GROUP BY DATE(timestamp)
 		)

@@ -21,6 +21,7 @@ type Event struct {
 	ID            uuid.UUID `db:"id"`
 	SessionID     string    `db:"session_id"`
 	URL           string    `db:"url"`
+	Domain        string    `db:"domain"`
 	Referrer      string    `db:"referrer"`
 	UserAgent     string    `db:"user_agent"`
 	Timestamp     time.Time `db:"timestamp"`
