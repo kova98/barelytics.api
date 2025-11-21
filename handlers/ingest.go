@@ -102,6 +102,16 @@ func (h *IngestHandler) Ingest(w http.ResponseWriter, r *http.Request) Result {
 		slog.Warn("event: failed to parse user agent", "error", err, "userAgent", req.UserAgent)
 	}
 
+	if deviceData.Type == "" {
+		slog.Warn("ingest: empty device type", "userAgent", req.UserAgent, "ip", ip, "type", req.Type)
+	}
+	if deviceData.OS == "" {
+		slog.Warn("ingest: empty device OS", "userAgent", req.UserAgent, "ip", ip, "type", req.Type)
+	}
+	if deviceData.Browser == "" {
+		slog.Warn("ingest: empty device browser", "userAgent", req.UserAgent, "ip", ip, "type", req.Type)
+	}
+
 	meta := Metadata{
 		City:          locData.City,
 		Country:       locData.Country_short,
