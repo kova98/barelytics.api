@@ -1,11 +1,10 @@
 
-\restrict 4R0ueaz0G9RRNxrl6JHtz7pnjBRqOy4mSyCoevi8fNSspTshlp53aLvbKdpx0Fg
+\restrict s5hznmhhheiPf7uMcpWifOmaefj9Sc2Lz9HJB2NnqcSmwNw41bHJd0eoxmcYYKu
 
 SELECT pg_catalog.set_config('search_path', '', false);
 
 CREATE TABLE public.events (
     id uuid NOT NULL,
-    session_id text NOT NULL,
     url text NOT NULL,
     referrer text,
     user_agent text,
@@ -20,7 +19,8 @@ CREATE TABLE public.events (
     type text DEFAULT 'page_view'::text,
     name text,
     client_id uuid,
-    domain text DEFAULT ''::text NOT NULL
+    domain text DEFAULT ''::text NOT NULL,
+    session_id uuid NOT NULL
 );
 
 CREATE TABLE public.goals (
@@ -100,5 +100,9 @@ ALTER TABLE ONLY public.users
 ALTER TABLE ONLY public.events
     ADD CONSTRAINT views_pkey PRIMARY KEY (id);
 
-\unrestrict 4R0ueaz0G9RRNxrl6JHtz7pnjBRqOy4mSyCoevi8fNSspTshlp53aLvbKdpx0Fg
+CREATE INDEX idx_events_client_session_ts_desc ON public.events USING btree (client_id, session_id, "timestamp" DESC);
+
+CREATE INDEX idx_events_type_timestamp ON public.events USING btree (type, "timestamp", domain);
+
+\unrestrict s5hznmhhheiPf7uMcpWifOmaefj9Sc2Lz9HJB2NnqcSmwNw41bHJd0eoxmcYYKu
 

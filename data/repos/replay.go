@@ -29,7 +29,6 @@ func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID) ([]data.Replay, er
 		SELECT *
 		FROM replays 
 		WHERE client_id = $1 
-		AND device != 'bot'
 		ORDER BY timestamp DESC`
 
 	err := r.db.Select(&sessions, query, clientID)
@@ -58,9 +57,8 @@ func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string)
 			r.os,
 			r.device
 		FROM replays r
-		JOIN last_events le ON r.session_id::text = le.session_id
+		JOIN last_events le ON r.session_id = le.session_id
 		WHERE le.name = $2
-		AND r.device != 'bot'
 		ORDER BY r.timestamp DESC`
 
 	var replays []data.Replay

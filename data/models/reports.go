@@ -49,3 +49,20 @@ type StatsCountry struct {
 	Country  string `json:"country"`
 	Visitors int    `json:"visitors"`
 }
+
+type StatsBounceRate struct {
+	Date          string  `db:"date"`
+	TotalSessions int     `db:"total_sessions"`
+	BounceRate    float64 `db:"bounce_rate"`
+}
+
+type StatsPageViewsVisitors struct {
+	Date      string `db:"date"`
+	PageViews int    `db:"page_views"`
+	Visitors  int    `db:"visitors"`
+}
+
+type StatsSessionDuration struct {
+	Date     string `db:"date"`
+	Duration int    `db:"avg_duration_seconds"`
+}
