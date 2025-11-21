@@ -48,6 +48,10 @@ func NewReplayHandler(repo *repos.ReplayRepo) *ReplayHandler {
 }
 
 func (h *ReplayHandler) CreateReplay(events json.RawMessage, meta Metadata) Result {
+	if meta.DeviceType == "bot" {
+		return Ok(nil)
+	}
+
 	// Compress events
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
