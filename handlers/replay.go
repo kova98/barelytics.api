@@ -14,11 +14,8 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/credentials"
-	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/google/uuid"
-	"github.com/kova98/barelytics.api/config"
 	"github.com/kova98/barelytics.api/data"
 	"github.com/kova98/barelytics.api/data/repos"
 	"github.com/kova98/barelytics.api/models"
@@ -29,20 +26,9 @@ type ReplayHandler struct {
 	repo     *repos.ReplayRepo
 }
 
-func NewReplayHandler(repo *repos.ReplayRepo) *ReplayHandler {
-	sess, err := session.NewSession(&aws.Config{
-		Region:           aws.String("eu-central-1"),
-		Endpoint:         aws.String(config.Config.StorageURL),
-		S3ForcePathStyle: aws.Bool(true),
-		Credentials:      credentials.NewStaticCredentials(config.Config.StorageID, config.Config.StorageSecret, ""),
-	})
-	if err != nil {
-		slog.Error("Failed to create S3 session", "error", err)
-		return nil
-	}
-
+func NewReplayHandler(repo *repos.ReplayRepo, s3 *s3.S3) *ReplayHandler {
 	return &ReplayHandler{
-		s3Client: s3.New(sess),
+		s3Client: s3,
 		repo:     repo,
 	}
 }

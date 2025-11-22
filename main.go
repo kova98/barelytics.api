@@ -12,6 +12,10 @@ import (
 	"time"
 
 	"github.com/Nerzal/gocloak/v13"
+	"github.com/aws/aws-sdk-go/aws"
+	"github.com/aws/aws-sdk-go/aws/credentials"
+	"github.com/aws/aws-sdk-go/aws/session"
+	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/ip2location/ip2location-go/v9"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/joho/godotenv/autoload"
@@ -57,19 +61,32 @@ func main() {
 		os.Exit(1)
 	}
 
+	sess, err := session.NewSession(&aws.Config{
+		Region:           aws.String("eu-central-1"),
+		Endpoint:         aws.String(config.Config.StorageURL),
+		S3ForcePathStyle: aws.Bool(true),
+		Credentials:      credentials.NewStaticCredentials(config.Config.StorageID, config.Config.StorageSecret, ""),
+	})
+	if err != nil {
+		slog.Error("Failed to create S3 replay", "error", err)
+		os.Exit(1)
+	}
+	s3 := s3.New(sess)
+
 	keycloakClient := gocloak.NewClient(config.Config.KeycloakURL)
 
 	usersRepo := repos.NewUserRepo(db)
 	eventRepo := repos.NewEventRepo(db)
 	goalRepo := repos.NewGoalRepo(db)
-	sessionRepo := repos.NewReplayRepo(db)
+	replayRepo := repos.NewReplayRepo(db)
 
 	users := handlers.NewUserHandler(usersRepo)
 	event := handlers.NewEventHandler(eventRepo, locDB)
 	auth = handlers.NewAuthHandler(keycloakClient)
 	goal := handlers.NewGoalHandler(goalRepo)
-	session := handlers.NewReplayHandler(sessionRepo)
-	ingest := handlers.NewIngestHandler(locDB, event, session)
+	replay := handlers.NewReplayHandler(replayRepo, s3)
+	ingest := handlers.NewIngestHandler(locDB, event, replay)
+	demo := handlers.NewDemoHandler(eventRepo, goalRepo, replayRepo, s3)
 
 	go auth.StartTokenTicker()
 
@@ -77,6 +94,17 @@ func main() {
 
 	// public
 	mux.HandleFunc("POST /i", public(ingest.Ingest))
+
+	// demo endpoints (public, no auth required)
+	mux.HandleFunc("GET /demo/stats", public(demo.GetStats))
+	mux.HandleFunc("GET /demo/domains", public(demo.GetDomains))
+	mux.HandleFunc("GET /demo/goals", public(demo.GetGoals))
+	mux.HandleFunc("GET /demo/goals/data", public(demo.GetGoalsData))
+	mux.HandleFunc("GET /demo/goals/{goalId}", public(demo.GetGoal))
+	mux.HandleFunc("GET /demo/goals/{goalId}/data", public(demo.GetGoalData))
+	mux.HandleFunc("GET /demo/replays", public(demo.GetReplays))
+	mux.HandleFunc("GET /demo/replays/ended-at-event", public(demo.GetReplayEndedAtEvent))
+	mux.HandleFunc("GET /demo/replays/{id}/data", public(demo.GetReplayData))
 
 	// private
 	mux.HandleFunc("GET /event/names", private(event.GetEventNames))
@@ -92,9 +120,9 @@ func main() {
 	mux.HandleFunc("PUT /goals/{id}", private(goal.UpdateGoal))
 	mux.HandleFunc("DELETE /goals/{id}", private(goal.DeleteGoal))
 
-	mux.HandleFunc("GET /replays", private(session.GetReplays))
-	mux.HandleFunc("GET /replays/{id}/data", private(session.GetReplayData))
-	mux.HandleFunc("GET /replays/ended-at-event", private(session.GetReplayEndedAtEvent))
+	mux.HandleFunc("GET /replays", private(replay.GetReplays))
+	mux.HandleFunc("GET /replays/{id}/data", private(replay.GetReplayData))
+	mux.HandleFunc("GET /replays/ended-at-event", private(replay.GetReplayEndedAtEvent))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
