@@ -87,6 +87,7 @@ func main() {
 	replay := handlers.NewReplayHandler(replayRepo, s3)
 	ingest := handlers.NewIngestHandler(locDB, event, replay)
 	demo := handlers.NewDemoHandler(eventRepo, goalRepo, replayRepo, s3)
+	onboarding := handlers.NewOnboardingHandler(eventRepo)
 
 	go auth.StartTokenTicker()
 
@@ -94,8 +95,7 @@ func main() {
 
 	// public
 	mux.HandleFunc("POST /i", public(ingest.Ingest))
-
-	// demo endpoints (public, no auth required)
+	// 	 demo endpoints
 	mux.HandleFunc("GET /demo/stats", public(demo.GetStats))
 	mux.HandleFunc("GET /demo/domains", public(demo.GetDomains))
 	mux.HandleFunc("GET /demo/goals", public(demo.GetGoals))
@@ -123,6 +123,8 @@ func main() {
 	mux.HandleFunc("GET /replays", private(replay.GetReplays))
 	mux.HandleFunc("GET /replays/{id}/data", private(replay.GetReplayData))
 	mux.HandleFunc("GET /replays/ended-at-event", private(replay.GetReplayEndedAtEvent))
+
+	mux.HandleFunc("GET /onboarding/event", private(onboarding.CheckEventOnboarding))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)

@@ -439,3 +439,17 @@ func (r *EventRepo) getPageViewsVisitors(start string, end string, domain string
 
 	return pageViewsVisitors, nil
 }
+
+func (r *EventRepo) AnyEventExists(id uuid.UUID) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1
+			FROM events
+			WHERE client_id = $1
+		) AS exists
+	`
+
+	var exists bool
+	err := r.db.Get(&exists, query, id)
+	return exists, err
+}
