@@ -67,7 +67,7 @@ func (h *DemoHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 	}
 
 	// Use exact same logic as EventHandler.GetStats, but hardcode domain
-	current, err := h.event.GetStats(from, to, demoDomain)
+	current, err := h.event.GetStats(from, to, demoDomain, testClientID)
 	if err != nil {
 		return InternalError(err, "get stats")
 	}
@@ -77,7 +77,7 @@ func (h *DemoHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest(err.Error())
 	}
 
-	previous, err := h.event.GetStats(prevFrom, prevTo, demoDomain)
+	previous, err := h.event.GetStats(prevFrom, prevTo, demoDomain, testClientID)
 	if err != nil {
 		return InternalError(err, "get previous stats")
 	}

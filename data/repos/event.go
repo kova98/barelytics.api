@@ -43,7 +43,7 @@ func (r *EventRepo) InsertEvent(user data.Event) (uuid.UUID, error) {
 	return id, nil
 }
 
-func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error) {
+func (r *EventRepo) GetStats(start, end, domain string, clientID uuid.UUID) (datamodels.Stats, error) {
 	limit := 5
 	var bounce []datamodels.StatsBounceRate
 	var other []datamodels.StatsPageViewsVisitors
@@ -58,47 +58,47 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 
 	g.Go(func() error {
 		var err error
-		bounce, err = r.getBounceRates(start, end, domain)
+		bounce, err = r.getBounceRates(start, end, domain, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		other, err = r.getPageViewsVisitors(start, end, domain)
+		other, err = r.getPageViewsVisitors(start, end, domain, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		sessionDuration, err = r.getSessionDurations(start, end, domain)
+		sessionDuration, err = r.getSessionDurations(start, end, domain, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		paths, err = r.getTopPaths(start, end, domain, limit)
+		paths, err = r.getTopPaths(start, end, domain, limit, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		sources, err = r.getTopSources(start, end, domain, limit)
+		sources, err = r.getTopSources(start, end, domain, limit, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		deviceTypes, err = r.getTopDeviceTypes(start, end, domain, limit)
+		deviceTypes, err = r.getTopDeviceTypes(start, end, domain, limit, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		operatingSystems, err = r.getTopOperatingSystems(start, end, domain, limit)
+		operatingSystems, err = r.getTopOperatingSystems(start, end, domain, limit, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		browsers, err = r.getTopBrowsers(start, end, domain, limit)
+		browsers, err = r.getTopBrowsers(start, end, domain, limit, clientID)
 		return err
 	})
 	g.Go(func() error {
 		var err error
-		countries, err = r.getTopCountries(start, end, domain, limit)
+		countries, err = r.getTopCountries(start, end, domain, limit, clientID)
 		return err
 	})
 
@@ -131,7 +131,7 @@ func (r *EventRepo) GetStats(start, end, domain string) (datamodels.Stats, error
 	return stats, nil
 }
 
-func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamodels.StatsPath, error) {
+func (r *EventRepo) getTopPaths(start, end, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsPath, error) {
 	query := `
   WITH path_sessions AS (
       SELECT
@@ -145,6 +145,7 @@ func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamod
       FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
       GROUP BY path, session_id
   )
@@ -162,7 +163,7 @@ func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamod
 	`
 
 	var paths []datamodels.StatsPath
-	err := r.db.Select(&paths, query, start, end, domain, limit)
+	err := r.db.Select(&paths, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top paths: %w", err)
 	}
@@ -174,7 +175,7 @@ func (r *EventRepo) getTopPaths(start, end, domain string, limit int) ([]datamod
 	return paths, nil
 }
 
-func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datamodels.StatsSource, error) {
+func (r *EventRepo) getTopSources(start, end, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsSource, error) {
 	query := `
 	  SELECT
 		  CASE
@@ -185,13 +186,14 @@ func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datam
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
 	  GROUP BY source
 	  ORDER BY views DESC
 	  LIMIT $4
 `
 	var sources []datamodels.StatsSource
-	err := r.db.Select(&sources, query, start, end, domain, limit)
+	err := r.db.Select(&sources, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top sources: %w", err)
 	}
@@ -203,16 +205,17 @@ func (r *EventRepo) getTopSources(start, end, domain string, limit int) ([]datam
 	return sources, nil
 }
 
-func (r *EventRepo) GetDomains() ([]string, error) {
+func (r *EventRepo) GetDomains(clientID uuid.UUID) ([]string, error) {
 	query := `
 		SELECT DISTINCT domain
 		FROM events
 		WHERE domain IS NOT NULL AND domain <> ''
+		AND client_id = $1
 		ORDER BY domain
 	`
 
 	var domains []string
-	err := r.db.Select(&domains, query)
+	err := r.db.Select(&domains, query, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get domains: %w", err)
 	}
@@ -220,7 +223,7 @@ func (r *EventRepo) GetDomains() ([]string, error) {
 	return domains, nil
 }
 
-func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, limit int) ([]datamodels.StatsDeviceType, error) {
+func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsDeviceType, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_type, 'unknown') as type,
@@ -228,6 +231,7 @@ func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, l
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
 	  GROUP BY device_type
 	  ORDER BY visitors DESC
@@ -235,7 +239,7 @@ func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, l
 	`
 
 	var deviceTypes []datamodels.StatsDeviceType
-	err := r.db.Select(&deviceTypes, query, start, end, domain, limit)
+	err := r.db.Select(&deviceTypes, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top device types: %w", err)
 	}
@@ -247,7 +251,7 @@ func (r *EventRepo) getTopDeviceTypes(start string, end string, domain string, l
 	return deviceTypes, nil
 }
 
-func (r *EventRepo) getTopOperatingSystems(start string, end string, domain string, limit int) ([]datamodels.StatsOperatingSystem, error) {
+func (r *EventRepo) getTopOperatingSystems(start string, end string, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsOperatingSystem, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_os, 'unknown') as os,
@@ -255,6 +259,7 @@ func (r *EventRepo) getTopOperatingSystems(start string, end string, domain stri
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
 	  GROUP BY device_os
 	  ORDER BY visitors DESC
@@ -262,7 +267,7 @@ func (r *EventRepo) getTopOperatingSystems(start string, end string, domain stri
 	`
 
 	var operatingSystems []datamodels.StatsOperatingSystem
-	err := r.db.Select(&operatingSystems, query, start, end, domain, limit)
+	err := r.db.Select(&operatingSystems, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top operating systems: %w", err)
 	}
@@ -274,7 +279,7 @@ func (r *EventRepo) getTopOperatingSystems(start string, end string, domain stri
 	return operatingSystems, nil
 }
 
-func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limit int) ([]datamodels.StatsBrowser, error) {
+func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsBrowser, error) {
 	query := `
 	  SELECT
 		  COALESCE(device_browser, 'unknown') as browser,
@@ -282,6 +287,7 @@ func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limi
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
 	  GROUP BY device_browser
 	  ORDER BY visitors DESC
@@ -289,7 +295,7 @@ func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limi
 	`
 
 	var browsers []datamodels.StatsBrowser
-	err := r.db.Select(&browsers, query, start, end, domain, limit)
+	err := r.db.Select(&browsers, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top browsers: %w", err)
 	}
@@ -301,7 +307,7 @@ func (r *EventRepo) getTopBrowsers(start string, end string, domain string, limi
 	return browsers, nil
 }
 
-func (r *EventRepo) getTopCountries(start string, end string, domain string, limit int) ([]datamodels.StatsCountry, error) {
+func (r *EventRepo) getTopCountries(start string, end string, domain string, limit int, clientID uuid.UUID) ([]datamodels.StatsCountry, error) {
 	query := `
 	  SELECT
 		  COALESCE(country, 'unknown') as country,
@@ -309,6 +315,7 @@ func (r *EventRepo) getTopCountries(start string, end string, domain string, lim
 	  FROM events
 	  WHERE timestamp BETWEEN $1 AND $2
 	  AND ($3 = '' OR domain = $3)
+	  AND client_id = $5
 	  AND type = 'page_view'
 	  GROUP BY country
 	  ORDER BY visitors DESC
@@ -316,7 +323,7 @@ func (r *EventRepo) getTopCountries(start string, end string, domain string, lim
 	`
 
 	var countries []datamodels.StatsCountry
-	err := r.db.Select(&countries, query, start, end, domain, limit)
+	err := r.db.Select(&countries, query, start, end, domain, limit, clientID)
 	if err != nil {
 		return nil, fmt.Errorf("get top countries: %w", err)
 	}
@@ -352,7 +359,7 @@ func (r *EventRepo) GetEventNames(id uuid.UUID, domain string) ([]string, error)
 	return names, nil
 }
 
-func (r *EventRepo) getSessionDurations(start string, end string, domain string) ([]datamodels.StatsSessionDuration, error) {
+func (r *EventRepo) getSessionDurations(start string, end string, domain string, clientID uuid.UUID) ([]datamodels.StatsSessionDuration, error) {
 	query := `
 			WITH session_durations AS (
 				SELECT
@@ -362,6 +369,7 @@ func (r *EventRepo) getSessionDurations(start string, end string, domain string)
 				FROM events
 				WHERE timestamp BETWEEN $1 AND $2
 				AND ($3 = '' OR domain = $3)
+				AND client_id = $4
 				AND type = 'page_view'
 				GROUP BY date, session_id
 			)
@@ -373,14 +381,14 @@ func (r *EventRepo) getSessionDurations(start string, end string, domain string)
 			ORDER BY date
 		`
 	var sessionDuration []datamodels.StatsSessionDuration
-	if err := r.db.Select(&sessionDuration, query, start, end, domain); err != nil {
+	if err := r.db.Select(&sessionDuration, query, start, end, domain, clientID); err != nil {
 		return nil, fmt.Errorf("get session durations: %w", err)
 	}
 
 	return sessionDuration, nil
 }
 
-func (r *EventRepo) getBounceRates(start string, end string, domain string) ([]datamodels.StatsBounceRate, error) {
+func (r *EventRepo) getBounceRates(start string, end string, domain string, clientID uuid.UUID) ([]datamodels.StatsBounceRate, error) {
 	query := `
 		  WITH daily_session_stats AS (
 			SELECT
@@ -390,6 +398,7 @@ func (r *EventRepo) getBounceRates(start string, end string, domain string) ([]d
 			FROM events
 			WHERE timestamp BETWEEN $1 AND $2
 			AND ($3 = '' OR domain = $3)
+			AND client_id = $4
 			AND type = 'page_view'
 			GROUP BY DATE(timestamp), session_id
 		  ),
@@ -412,14 +421,14 @@ func (r *EventRepo) getBounceRates(start string, end string, domain string) ([]d
 		  ORDER BY date
 		`
 	var bounceRates []datamodels.StatsBounceRate
-	if err := r.db.Select(&bounceRates, query, start, end, domain); err != nil {
+	if err := r.db.Select(&bounceRates, query, start, end, domain, clientID); err != nil {
 		return nil, fmt.Errorf("get bounce rates: %w", err)
 	}
 
 	return bounceRates, nil
 }
 
-func (r *EventRepo) getPageViewsVisitors(start string, end string, domain string) ([]datamodels.StatsPageViewsVisitors, error) {
+func (r *EventRepo) getPageViewsVisitors(start string, end string, domain string, clientID uuid.UUID) ([]datamodels.StatsPageViewsVisitors, error) {
 	query := `
 			SELECT
 				DATE(timestamp) as date,
@@ -428,12 +437,13 @@ func (r *EventRepo) getPageViewsVisitors(start string, end string, domain string
 			FROM events
 			WHERE timestamp BETWEEN $1 AND $2
 			AND ($3 = '' OR domain = $3)
+			AND client_id = $4
 			AND type = 'page_view'
 			GROUP BY date
 			ORDER BY date
 		`
 	var pageViewsVisitors []datamodels.StatsPageViewsVisitors
-	if err := r.db.Select(&pageViewsVisitors, query, start, end, domain); err != nil {
+	if err := r.db.Select(&pageViewsVisitors, query, start, end, domain, clientID); err != nil {
 		return nil, fmt.Errorf("get page views & visitors: %w", err)
 	}
 

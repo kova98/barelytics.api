@@ -72,13 +72,14 @@ func extractDomain(url string) string {
 }
 
 func (h *EventHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
+	user := r.Context().Value("user").(data.User)
 	from := r.URL.Query().Get("from")
 	to := r.URL.Query().Get("to")
 	if from == "" || to == "" {
 		return BadRequest("Missing 'from' or 'to' query parameters.")
 	}
 	domain := r.URL.Query().Get("domain")
-	current, err := h.repo.GetStats(from, to, domain)
+	current, err := h.repo.GetStats(from, to, domain, user.ID)
 	if err != nil {
 		slog.Error("failed to get view stats", "error", err, "from", from, "to", to)
 		return InternalError(err, "get view stats")
@@ -89,7 +90,7 @@ func (h *EventHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 		return BadRequest(err.Error())
 	}
 
-	previous, err := h.repo.GetStats(prevFrom, prevTo, domain)
+	previous, err := h.repo.GetStats(prevFrom, prevTo, domain, user.ID)
 	if err != nil {
 		slog.Error("failed to get previous view stats", "error", err, "from", prevFrom, "to", prevTo)
 		return InternalError(err, "get previous view stats")
@@ -104,7 +105,8 @@ func (h *EventHandler) GetStats(w http.ResponseWriter, r *http.Request) Result {
 }
 
 func (h *EventHandler) GetDomains(w http.ResponseWriter, r *http.Request) Result {
-	domains, err := h.repo.GetDomains()
+	user := r.Context().Value("user").(data.User)
+	domains, err := h.repo.GetDomains(user.ID)
 	if err != nil {
 		slog.Error("failed to get view domains", "error", err)
 		return InternalError(err, "get view domains")
