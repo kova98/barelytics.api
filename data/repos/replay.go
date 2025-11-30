@@ -44,6 +44,7 @@ func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string)
 				timestamp
 			FROM events
 			WHERE client_id = $1
+			AND type = 'custom'
 			ORDER BY session_id, timestamp DESC
 		)
 		SELECT
