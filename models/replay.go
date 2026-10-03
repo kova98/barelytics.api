@@ -1,7 +1,8 @@
 package models
 
 type ReplayResponse struct {
-	Replays []Replay `json:"replays"`
+	Replays    []Replay `json:"items"`
+	NextCursor *string  `json:"nextCursor"`
 }
 
 type Replay struct {

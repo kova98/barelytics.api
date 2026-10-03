@@ -218,15 +218,18 @@ func (h *DemoHandler) GetGoalData(w http.ResponseWriter, r *http.Request) Result
 
 // GetReplays returns real session replays (same logic as ReplayHandler.GetReplays)
 func (h *DemoHandler) GetReplays(w http.ResponseWriter, r *http.Request) Result {
+	timestamp, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("timestamp"))
+	if err != nil {
+		return BadRequest("invalid timestamp")
+	}
+
 	replays, err := h.replay.GetReplaysByClientID(testClientID)
 	if err != nil {
 		return InternalError(err, "get replays")
 	}
 
-	// Use exact same grouping logic as ReplayHandler
 	res := groupReplays(replays)
-
-	return Ok(res)
+	return Ok(paginateReplays(res, timestamp))
 }
 
 // GetReplayEndedAtEvent returns replays that ended at a specific event (same logic as ReplayHandler.GetReplayEndedAtEvent)
@@ -236,6 +239,11 @@ func (h *DemoHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Reque
 		return BadRequest("Missing 'eventName' query parameter")
 	}
 
+	timestamp, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("timestamp"))
+	if err != nil {
+		return BadRequest("invalid timestamp")
+	}
+
 	replays, err := h.replay.GetReplayEndedAtEvent(testClientID, eventName)
 	if err != nil {
 		return InternalError(err, "get replays ended at event")
@@ -243,8 +251,7 @@ func (h *DemoHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Reque
 
 	// Use exact same grouping logic as ReplayHandler
 	res := groupReplays(replays)
-
-	return Ok(res)
+	return Ok(paginateReplays(res, timestamp))
 }
 
 func (h *DemoHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Result {
@@ -338,7 +345,7 @@ func groupReplays(replays []data.Replay) models.ReplayResponse {
 				replay: models.Replay{
 					SessionID:  r.SessionID.String(),
 					DistinctID: r.DistinctID.String(),
-					Timestamp:  r.Timestamp.Format(time.RFC3339),
+					Timestamp:  r.Timestamp.UTC().Format(time.RFC3339Nano),
 					ID:         r.ID,
 					Country:    r.Country,
 					Browser:    r.Browser,
@@ -351,7 +358,7 @@ func groupReplays(replays []data.Replay) models.ReplayResponse {
 		} else {
 			if r.Timestamp.Before(existing.firstTime) {
 				existing.firstTime = r.Timestamp
-				existing.replay.Timestamp = r.Timestamp.Format(time.RFC3339)
+				existing.replay.Timestamp = r.Timestamp.UTC().Format(time.RFC3339Nano)
 				existing.replay.ID = r.ID
 			}
 			if r.Timestamp.After(existing.lastTime) {
@@ -375,7 +382,9 @@ func groupReplays(replays []data.Replay) models.ReplayResponse {
 
 	// Sort replays by timestamp descending
 	sort.Slice(res.Replays, func(i, j int) bool {
-		return res.Replays[i].Timestamp > res.Replays[j].Timestamp
+		left, _ := time.Parse(time.RFC3339Nano, res.Replays[i].Timestamp)
+		right, _ := time.Parse(time.RFC3339Nano, res.Replays[j].Timestamp)
+		return left.After(right)
 	})
 
 	return res
