@@ -1,6 +1,8 @@
 package repos
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/kova98/barelytics.api/data"
@@ -23,20 +25,40 @@ func (r *ReplayRepo) CreateReplay(session data.Replay) error {
 	return err
 }
 
-func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID) ([]data.Replay, error) {
+type ReplayFilters struct {
+	From   *time.Time
+	To     *time.Time
+	Domain string
+}
+
+// Filter whole sessions so boundary dates do not truncate recording durations.
+const replayFilterSQL = `
+ AND r.session_id IN (
+  SELECT session_id FROM replays
+  WHERE client_id = $1
+  GROUP BY session_id
+  HAVING ($2::timestamptz IS NULL OR MIN(timestamp) >= $2)
+     AND ($3::timestamptz IS NULL OR MIN(timestamp) < $3)
+ )
+ AND ($4 = '' OR $4 = 'all' OR EXISTS (
+  SELECT 1 FROM events e
+  WHERE e.client_id = r.client_id AND e.session_id = r.session_id AND e.domain = $4
+ ))`
+
+func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID, filters ReplayFilters) ([]data.Replay, error) {
 	sessions := []data.Replay{}
 
 	query := `
-		SELECT *
-		FROM replays
-		WHERE client_id = $1
-		ORDER BY timestamp DESC`
+		SELECT r.*
+		FROM replays r
+		WHERE r.client_id = $1` + replayFilterSQL + `
+		ORDER BY r.timestamp DESC`
 
-	err := r.db.Select(&sessions, query, clientID)
+	err := r.db.Select(&sessions, query, clientID, filters.From, filters.To, filters.Domain)
 	return sessions, err
 }
 
-func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string) ([]data.Replay, error) {
+func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string, filters ReplayFilters) ([]data.Replay, error) {
 	sessions := []data.Replay{}
 
 	query := `
@@ -62,10 +84,10 @@ func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string)
 			r.device
 		FROM replays r
 		JOIN last_events le ON r.session_id = le.session_id
-		WHERE le.name = $2
-		  AND r.client_id = $1
+		WHERE le.name = $5
+		  AND r.client_id = $1` + replayFilterSQL + `
 		ORDER BY r.timestamp DESC`
 
-	err := r.db.Select(&sessions, query, clientID, eventName)
+	err := r.db.Select(&sessions, query, clientID, filters.From, filters.To, filters.Domain, eventName)
 	return sessions, err
 }

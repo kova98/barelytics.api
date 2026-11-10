@@ -85,7 +85,12 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return BadRequest("invalid timestamp")
 	}
 
-	replays, err := h.repo.GetReplaysByClientID(user.ID)
+	filters, err := parseReplayFilters(r)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	replays, err := h.repo.GetReplaysByClientID(user.ID, filters)
 	if err != nil {
 		return InternalError(err, "get replays")
 	}
@@ -106,13 +111,35 @@ func (h *ReplayHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Req
 		return BadRequest("invalid timestamp")
 	}
 
-	replays, err := h.repo.GetReplayEndedAtEvent(user.ID, eventName)
+	filters, err := parseReplayFilters(r)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	replays, err := h.repo.GetReplayEndedAtEvent(user.ID, eventName, filters)
 	if err != nil {
 		return InternalError(err, "get replay ended at event")
 	}
 
 	res := h.groupReplays(replays)
 	return Ok(paginateReplays(res, timestamp))
+}
+
+func parseReplayFilters(r *http.Request) (repos.ReplayFilters, error) {
+	filters := repos.ReplayFilters{Domain: r.URL.Query().Get("domain")}
+	for name, target := range map[string]**time.Time{"from": &filters.From, "to": &filters.To} {
+		if value := r.URL.Query().Get(name); value != "" {
+			parsed, err := time.Parse(time.RFC3339Nano, value)
+			if err != nil {
+				return filters, fmt.Errorf("invalid %s date", name)
+			}
+			*target = &parsed
+		}
+	}
+	if filters.From != nil && filters.To != nil && !filters.From.Before(*filters.To) {
+		return filters, errors.New("from date must be before to date")
+	}
+	return filters, nil
 }
 
 func paginateReplays(grouped models.ReplayResponse, before time.Time) models.ReplayResponse {
@@ -298,7 +325,7 @@ func (h *ReplayHandler) GetReplayData(w http.ResponseWriter, r *http.Request) Re
 				}
 			}
 			if !found {
-				slog.Error("Event '4' not found in entire stream", "event1_type")
+				slog.Error("Event '4' not found in entire stream", "event1_type", event1.Type)
 			}
 
 			return InternalError(errors.New("invalid session"), "Invalid session data. First event is not '4'.")

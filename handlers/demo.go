@@ -223,7 +223,12 @@ func (h *DemoHandler) GetReplays(w http.ResponseWriter, r *http.Request) Result 
 		return BadRequest("invalid timestamp")
 	}
 
-	replays, err := h.replay.GetReplaysByClientID(testClientID)
+	filters, err := parseReplayFilters(r)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	replays, err := h.replay.GetReplaysByClientID(testClientID, filters)
 	if err != nil {
 		return InternalError(err, "get replays")
 	}
@@ -244,7 +249,12 @@ func (h *DemoHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Reque
 		return BadRequest("invalid timestamp")
 	}
 
-	replays, err := h.replay.GetReplayEndedAtEvent(testClientID, eventName)
+	filters, err := parseReplayFilters(r)
+	if err != nil {
+		return BadRequest(err.Error())
+	}
+
+	replays, err := h.replay.GetReplayEndedAtEvent(testClientID, eventName, filters)
 	if err != nil {
 		return InternalError(err, "get replays ended at event")
 	}
