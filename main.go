@@ -86,7 +86,6 @@ func main() {
 	goal := handlers.NewGoalHandler(goalRepo)
 	replay := handlers.NewReplayHandler(replayRepo, s3)
 	ingest := handlers.NewIngestHandler(locDB, event, replay)
-	demo := handlers.NewDemoHandler(eventRepo, goalRepo, replayRepo, s3)
 	onboarding := handlers.NewOnboardingHandler(eventRepo)
 
 	go auth.StartTokenTicker()
@@ -95,17 +94,6 @@ func main() {
 
 	// public
 	mux.HandleFunc("POST /i", public(ingest.Ingest))
-	// 	 demo endpoints
-	mux.HandleFunc("GET /demo/stats", public(demo.GetStats))
-	mux.HandleFunc("GET /demo/domains", public(demo.GetDomains))
-	mux.HandleFunc("GET /demo/goals", public(demo.GetGoals))
-	mux.HandleFunc("GET /demo/goals/data", public(demo.GetGoalsData))
-	mux.HandleFunc("GET /demo/goals/{goalId}", public(demo.GetGoal))
-	mux.HandleFunc("GET /demo/goals/{goalId}/data", public(demo.GetGoalData))
-	mux.HandleFunc("GET /demo/replays", public(demo.GetReplays))
-	mux.HandleFunc("GET /demo/replays/ended-at-event", public(demo.GetReplayEndedAtEvent))
-	mux.HandleFunc("GET /demo/replays/{id}/data", public(demo.GetReplayData))
-
 	// private
 	mux.HandleFunc("GET /event/names", private(event.GetEventNames))
 	mux.HandleFunc("GET /stats", private(event.GetStats))
