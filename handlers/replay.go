@@ -90,7 +90,10 @@ func (h *ReplayHandler) GetReplays(w http.ResponseWriter, r *http.Request) Resul
 		return BadRequest(err.Error())
 	}
 
-	replays, err := h.repo.GetReplaysByClientID(user.ID, filters)
+	filters.Before = timestamp
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	replays, err := h.repo.GetReplaysByClientID(ctx, user.ID, filters)
 	if err != nil {
 		return InternalError(err, "get replays")
 	}
@@ -116,7 +119,10 @@ func (h *ReplayHandler) GetReplayEndedAtEvent(w http.ResponseWriter, r *http.Req
 		return BadRequest(err.Error())
 	}
 
-	replays, err := h.repo.GetReplayEndedAtEvent(user.ID, eventName, filters)
+	filters.Before = timestamp
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	replays, err := h.repo.GetReplayEndedAtEvent(ctx, user.ID, eventName, filters)
 	if err != nil {
 		return InternalError(err, "get replay ended at event")
 	}

@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,65 +30,52 @@ type ReplayFilters struct {
 	From   *time.Time
 	To     *time.Time
 	Domain string
+	Before time.Time
 }
 
-// Filter whole sessions so boundary dates do not truncate recording durations.
-const replayFilterSQL = `
- AND r.session_id IN (
-  SELECT session_id FROM replays
+// Select at most one page of whole sessions before loading recording chunks.
+// MAX(timestamp) matches the session cursor emitted by groupReplays.
+const replaySessionsSQL = `
+ WITH candidate_sessions AS (
+  SELECT session_id, MAX(timestamp) AS last_timestamp
+  FROM replays
   WHERE client_id = $1
   GROUP BY session_id
   HAVING ($2::timestamptz IS NULL OR MIN(timestamp) >= $2)
      AND ($3::timestamptz IS NULL OR MIN(timestamp) < $3)
+     AND MAX(timestamp) < $5
+ ), page AS (
+  SELECT s.session_id, s.last_timestamp
+  FROM candidate_sessions s
+  WHERE ($4 = '' OR $4 = 'all' OR EXISTS (
+   SELECT 1 FROM events e
+   WHERE e.client_id = $1 AND e.session_id = s.session_id AND e.domain = $4
+  ))
+  AND ($6 = '' OR (
+   SELECT e.name FROM events e
+   WHERE e.client_id = $1 AND e.session_id = s.session_id AND e.type = 'custom'
+   ORDER BY e.timestamp DESC
+   LIMIT 1
+  ) = $6)
+  ORDER BY s.last_timestamp DESC, s.session_id
+  LIMIT 101
  )
- AND ($4 = '' OR $4 = 'all' OR EXISTS (
-  SELECT 1 FROM events e
-  WHERE e.client_id = r.client_id AND e.session_id = r.session_id AND e.domain = $4
- ))`
+ SELECT r.* FROM replays r
+ JOIN page p ON p.session_id = r.session_id
+ WHERE r.client_id = $1
+ ORDER BY r.timestamp DESC`
 
-func (r *ReplayRepo) GetReplaysByClientID(clientID uuid.UUID, filters ReplayFilters) ([]data.Replay, error) {
-	sessions := []data.Replay{}
-
-	query := `
-		SELECT r.*
-		FROM replays r
-		WHERE r.client_id = $1` + replayFilterSQL + `
-		ORDER BY r.timestamp DESC`
-
-	err := r.db.Select(&sessions, query, clientID, filters.From, filters.To, filters.Domain)
-	return sessions, err
+func (r *ReplayRepo) GetReplaysByClientID(ctx context.Context, clientID uuid.UUID, filters ReplayFilters) ([]data.Replay, error) {
+	return r.getReplayPage(ctx, clientID, "", filters)
 }
 
-func (r *ReplayRepo) GetReplayEndedAtEvent(clientID uuid.UUID, eventName string, filters ReplayFilters) ([]data.Replay, error) {
+func (r *ReplayRepo) GetReplayEndedAtEvent(ctx context.Context, clientID uuid.UUID, eventName string, filters ReplayFilters) ([]data.Replay, error) {
+	return r.getReplayPage(ctx, clientID, eventName, filters)
+}
+
+func (r *ReplayRepo) getReplayPage(ctx context.Context, clientID uuid.UUID, eventName string, filters ReplayFilters) ([]data.Replay, error) {
 	sessions := []data.Replay{}
-
-	query := `
-		WITH last_events AS (
-			SELECT DISTINCT ON (session_id)
-				session_id,
-				name,
-				timestamp
-			FROM events
-			WHERE client_id = $1
-			AND type = 'custom'
-			ORDER BY session_id, timestamp DESC
-		)
-		SELECT
-			r.id,
-			r.session_id,
-			r.client_id,
-			r.distinct_id,
-			r.timestamp,
-			r.country,
-			r.browser,
-			r.os,
-			r.device
-		FROM replays r
-		JOIN last_events le ON r.session_id = le.session_id
-		WHERE le.name = $5
-		  AND r.client_id = $1` + replayFilterSQL + `
-		ORDER BY r.timestamp DESC`
-
-	err := r.db.Select(&sessions, query, clientID, filters.From, filters.To, filters.Domain, eventName)
+	err := r.db.SelectContext(ctx, &sessions, replaySessionsSQL,
+		clientID, filters.From, filters.To, filters.Domain, filters.Before, eventName)
 	return sessions, err
 }
